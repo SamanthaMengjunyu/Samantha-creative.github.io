@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fae9ce">
+  <title>造物手记 · Sasa 的 AI 实验随笔</title>
+  <meta name="description" content="一部可以游玩的电影，一只偶尔不理人的像素猫，一张曲式草图，一个会记错的助手。Sasa 记录四次动手做 AI 原型的经过。">
+  <link rel="icon" href="./paper/brocade.svg">
+  <link rel="preload" href="./paper/notes-brush.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./paper/notes.css">
+  <script type="module" src="./paper/notes.mjs"></script>
+</head>
+<body id="top">
+  <header class="mast">
+    <div class="spread">
+      <a class="return" href="./portfolio.html"><span aria-hidden="true">←</span> 返回展卷</a>
+      <div class="preface">
+        <div class="author"><i lang="en">Sasa</i>AI 实验随笔</div>
+        <h1>造物手记<span class="seal">四则</span></h1>
+        <p>我有许多没做完的东西。有些只是一时兴起，有些认真做了很久。</p>
+        <p>把它们收在这里，记下那些让我好奇到愿意亲手试一试的念头。</p>
+      </div>
+    </div>
+  </header>
+  <nav aria-label="手记目录">
+    <div class="spread">
+      <a href="#film"><span>壹</span>互动影游</a>
+      <a href="#cat"><span>贰</span>小栗</a>
+      <a href="#music"><span>叁</span>曲式草图</a>
+      <a href="#agent"><span>肆</span>Tiny Agent</a>
+    </div>
+  </nav>
+  <main class="spread">
+    <article id="film" aria-labelledby="film-title">
+      <header>
+        <p class="chapter">AI 互动影游 <small>创作原型</small></p>
+        <h2 id="film-title">一个人，能拍一部可以玩的电影吗？</h2>
+      </header>
+      <div class="illustrations">
+        <figure>
+          <div class="plate">
+            <video controls playsinline preload="none" poster="./paper/bell.jpg" width="1280" height="720" aria-label="《钟声》街口试片，八秒无声画面，提灯人站在雨中的街口。">
+              <source src="./paper/bell.mp4" type="video/mp4">
+            </video>
+          </div>
+          <figcaption>《钟声》街口试片 · 8 秒，无声</figcaption>
+        </figure>
+        <figure class="supplement">
+          <a class="plate" href="./paper/bell-board.jpg">
+            <img loading="lazy" src="./paper/bell-board.jpg" width="1320" height="820" alt="《钟声》示例的场次目录与逐镜分镜，第一场分为三个镜头">
+          </a>
+          <figcaption>制作界面 · 从场次拆到每一个镜头</figcaption>
+        </figure>
+      </div>
+      <div class="essay">
+        <h3>起念</h3>
+        <p>我一直觉得，AI 迟早会走到第九艺术。文字、绘画、音乐、影像，在游戏里碰到一起，还得给屏幕前的人留一个位置。故事走到岔路口，由他决定往哪儿去。</p>
+        <p>以前，脑海里有一场好戏的人，可能找不到画师、演员和程序员。现在，他有机会独自做出一段能玩的样片。省下来的时间，我希望他能花在创作上。</p>
+        <h3>尝试</h3>
+        <p>拿《钟声》里的街口来说。如果先去登记室取走名册，后来到了教堂，就多了一条用名册核对钟绳的路。这个选择值不值得绕道？得先走一遍才知道。</p>
+        <p>所以我把试玩提前了。创作者可以用 AI 起草故事，把分支接起来，先用文字走完一条路线。走得通，再拆场次、排分镜、做画面。</p>
+        <h3>观察</h3>
+        <p>如果 AI 替创作者省下一小时，他却要用这一小时反复改提示词、对齐前后两个镜头，那他还有多少心思琢磨角色为什么会在街口犹豫？<em>做创作工具，我最想替人留住的，是创作时的注意力。</em></p>
+        <aside><h3>未解</h3><p>当创作者想改掉一次选择，工具能替他接住多少后续的修改，让他继续想着故事？</p></aside>
+      </div>
+    </article>
+
+    <article id="cat" aria-labelledby="cat-title">
+      <header>
+        <p class="chapter">小栗 · 像素桌宠 <small>行为实验</small></p>
+        <h2 id="cat-title">猫的底层代码，究竟是什么？</h2>
+      </header>
+      <div class="illustrations">
+        <figure>
+          <div class="plate">
+            <img id="pet" loading="lazy" src="./paper/chestnut.png" width="848" height="592" alt="像素猫小栗与纸箱、蓝色玩具，下方是 GRU 模式下的训练面板">
+          </div>
+          <figcaption class="playback">小栗绕过纸箱寻找玩具 <button hidden type="button" aria-controls="pet">播放动图</button></figcaption>
+          <noscript><a href="./paper/chestnut.gif">看找玩具的动图</a></noscript>
+        </figure>
+        <figure class="supplement">
+          <table>
+            <caption>小样本记录 · 169 次下一动作预测</caption>
+            <thead><tr><th scope="col">预测方法</th><th scope="col">首选命中率</th><th scope="col">时长误差</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">转移表</th><td>71.6%</td><td>5.65 秒</td></tr>
+              <tr><th scope="row">单步 MLP</th><td>72.8%</td><td>5.68 秒</td></tr>
+              <tr><th scope="row">GRU</th><td>75.0%</td><td>5.71 秒</td></tr>
+            </tbody>
+          </table>
+          <figcaption>同一只猫的三段记录，轮流留出一段测试。时长误差按实际下一动作计算，取绝对值的平均数。<a href="https://github.com/IsaacTSampson/purrbuddy-labelled-imu-data/tree/09af64905684b398eb45ee0d8487e13bcd8de639" target="_blank" rel="noopener noreferrer">Purrbuddy 数据说明 ↗</a></figcaption>
+        </figure>
+      </div>
+      <div class="essay">
+        <h3>起念</h3>
+        <p>我们常开玩笑，说猫的底层代码里写着喜欢纸箱。可它为什么偏偏在这一刻站起来，走两步，闻闻地面，又坐下了？</p>
+        <p>人发呆时会转笔，猫路过纸箱也会停一停。这些动作发生之前，似乎都用不着在心里说上一句话。我好奇，<em>行为会不会也有一套说不清、却学得会的语言？</em></p>
+        <h3>尝试</h3>
+        <p>我给自己出了个题。没有大语言模型，只有一小块 2.5D 地面和一只像表情包一样粗糙的像素猫。光靠动作和停顿，能让人觉得它有自己的生活吗？</p>
+        <p>我用真实猫咪的行为记录，训练了一个只有 1,534 个参数的 GRU。它看最近最多六个动作和持续时间，推测下一步做什么、做多久。看不见玩具时怎么绕过纸箱，则由我写的视线和寻路规则决定。</p>
+        <h3>观察</h3>
+        <p>在这批小样本上，GRU 猜中下一动作的比例比转移表高了 3.4 个百分点，猜时长却没占到便宜。可一只猫发多久的呆，恰好是我最在意的细节。</p>
+        <aside><h3>未解</h3><p>把原版和 GRU 模式的名字藏起来，让人各看一会儿。哪一只更像猫？我还想做一次这样的盲测。</p></aside>
+      </div>
+    </article>
+
+    <article id="music" aria-labelledby="music-title">
+      <header>
+        <p class="chapter">曲式草图 <small>音乐工具</small></p>
+        <h2 id="music-title">我想让钟声晚一点响</h2>
+      </header>
+      <figure>
+        <a class="plate" href="./paper/score.jpg">
+          <img loading="lazy" src="./paper/score.jpg" width="732" height="955" alt="ACE-Step 工作台七段曲式草图，从女声咏叹引子到尾声">
+        </a>
+        <figcaption>曲式编辑界面 · 七段，54 小节，预计三分钟</figcaption>
+      </figure>
+      <div class="essay">
+        <h3>起念</h3>
+        <p>有时我能说清自己想听的十几秒。先让女声独自唱一会儿，敲两下钟，再让弦乐慢慢进来。可要把整首曲子的起伏塞进一句提示词，我就不知道从哪儿下笔了。</p>
+        <h3>尝试</h3>
+        <p>于是我在 ACE-Step 前面加了一张曲式草图。自己划段落、填小节数，标出哪里收住、哪里推向高潮。再由程序把草图整理成提示词和歌词结构，交给我检查，最后才生成音乐。</p>
+        <h3>观察</h3>
+        <p>这张草图上，女声唱六个小节，钟声安排在第 20 秒。这个时间是按速度和小节数推算出来的。模型究竟在第几秒敲钟，还得听过才知道。</p>
+        <aside><h3>未解</h3><p>如果我只想把钟声往后挪两拍，怎样才能原样留下前面那一口气？</p></aside>
+      </div>
+    </article>
+
+    <article id="agent" aria-labelledby="agent-title">
+      <header>
+        <p class="chapter">Tiny Agent <small>个人助手</small></p>
+        <h2 id="agent-title">如果 AI 记错了我呢？</h2>
+      </header>
+      <figure>
+        <a class="plate" href="./paper/memory.jpg">
+          <img loading="lazy" src="./paper/memory.jpg" width="1200" height="923" alt="Tiny Agent 的长期记忆界面，以虚构人物一禾为中心展示朋友、同事和工作关系">
+        </a>
+        <figcaption>长期记忆界面 · 人物与关系均为虚构示例</figcaption>
+      </figure>
+      <div class="essay">
+        <h3>起念</h3>
+        <p>假如我说过一句「这周在杭州」，几个月以后，助手还以为我住在杭州。我想知道，它是从哪句话得出这个结论的？</p>
+        <h3>尝试</h3>
+        <p>做 Tiny Agent 时，我给长期记忆留了一个可以翻阅的地方。人物关系连成图，偏好和地点写进表格，较长的经历单独归档。点开一条记忆，就能看它的来源，改掉它，或者移除它。</p>
+        <h3>观察</h3>
+        <p>「曾经说过」和「现在仍然如此」之间，隔着时间。我给旧记录留了历史版本。即便有一天想恢复它，也不会直接覆盖后来更新的内容。</p>
+        <aside><h3>未解</h3><p>一条记忆过了多久，助手应该先回来问我一句，今天还算数吗？</p></aside>
+      </div>
+    </article>
+  </main>
+  <footer class="spread"><a href="./portfolio.html">← 返回展卷</a><i lang="en">Sasa</i><a href="#top">回到页首 ↑</a></footer>
+  <dialog aria-label="查看原图"><form method="dialog"><button aria-label="关闭原图">×</button></form><img alt=""></dialog>
+</body>
+</html>

@@ -1,0 +1,117 @@
+/* The book, scroll and leaf share a type scale, with separate physical edges. */
+body:not(.classic) {
+  #panel {
+    --spine:0px; --pad:clamp(32px,6vw,62px); --ink:#233b34; --red:#a04330;
+    --paper-art:url("./waterside.jpg");
+    width:min(640px,calc(100vw - 36px)); max-width:none;
+    padding:0 var(--spine) 0 0; margin:auto; border:0; border-radius:2px; overflow:visible;
+    max-height:none; color:var(--ink); font:500 17px/1.85 var(--serif);
+    background:#faecd2;
+    box-shadow:0 15px 52px #070e0b77,0 2px 7px #17150c6b,inset 0 0 15px #a1662317;
+    animation:unfold .26s ease-out;
+  }
+  /* Preserve the painted roofline on portrait screens. Let only the
+     unillustrated fibre texture occupy the space between the two edges. */
+  #panel .paper-art {
+    position:absolute;inset:0;overflow:hidden;pointer-events:none;
+    background:var(--paper-art) 50% 43% / 200% 300% no-repeat;
+    --ratio:5/4;
+  }
+  #panel .paper-art:before,#panel .paper-art:after {
+    content:'';position:absolute;left:0;right:0;aspect-ratio:var(--ratio);
+    background:var(--paper-art) center/100% 100% no-repeat;
+  }
+  #panel .paper-art:before {top:0;mask-image:linear-gradient(black 24%,transparent 50%)}
+  #panel .paper-art:after {bottom:0;mask-image:linear-gradient(transparent 50%,black 70%)}
+  #panel[data-kind=inkstone] .paper-art {--ratio:16/9}
+  #panel[data-kind=help] .paper-art {right:var(--spine)}
+  #panel[data-kind=help]:before,#panel[data-kind=inkstone]:before {z-index:1}
+  #panel::backdrop {background:#09181069;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  .hud:has(+ #panel[open]) {visibility:hidden}
+  #panel-inner {
+    max-height:calc(100dvh - 60px);overflow:auto;overscroll-behavior:contain;
+    scrollbar-width:thin;scrollbar-color:#94764973 transparent;
+    padding:46px var(--pad) 120px;min-height:min(366px,calc(100dvh - 60px));
+    position:relative;overflow-wrap:anywhere;
+  }
+  #panel .panel-close {z-index:2;top:15px;right:calc(16px + var(--spine))}
+  #panel button {display:grid;place-items:center;width:44px;height:44px;padding:0;line-height:1;border:none;color:var(--ink);background:none;border-radius:50%}
+  #panel .panel-close button {font:300 29px/1 Georgia,serif;color:#614c37}
+  #panel button:hover:not([aria-disabled=true]) {color:var(--red);background:#8a412114}
+  #panel button:focus-visible,#panel a:focus-visible {outline:1px solid var(--red);outline-offset:0}
+  #panel h2 {
+    margin:0 34px 21px 0;display:flex;align-items:center;gap:11px;letter-spacing:.15em;
+    font:600 clamp(25px,5vw,33px)/1.32 'STKaiti','Kaiti SC',KaiTi,var(--serif);
+  }
+  #panel h2:after {
+    content:'庭';content:'庭' / '';display:grid;place-items:center;letter-spacing:0;
+    background:#a43b2af2;color:#fff1ce;width:19px;height:23px;border-radius:3px 2px 4px 2px;
+    font:600 15px/1 'STKaiti',var(--serif);box-shadow:inset 0 0 0 1px #ffd9a570,0 0 0 1px #a43b2a;
+    transform:rotate(-5deg);mix-blend-mode:multiply;
+  }
+  #panel p,#panel li {color:#373b30;line-height:2;letter-spacing:.05em;margin:0}
+  #panel a {color:#853e2a;text-underline-offset:4px}
+  #panel .binding {display:none}
+
+  #panel[data-kind=help] {
+    --spine:32px;
+    width:min(666px,calc(100vw - 36px));
+    box-shadow:inset -35px 0 12px #7a402123, -1px 2px #b4a384,-2px 4px #f5e6c9,-3px 5px #af9974,-4px 7px #e8d3b3,-5px 9px #254139,0 24px 65px #070e0b8c;
+  }
+  #panel[data-kind=help]:before,#panel[data-kind=inkstone]:before {
+    content:'';position:absolute;inset:14px calc(14px + var(--spine)) 14px 14px;pointer-events:none;
+    border:1px solid #97724673;outline:1px solid #a5854e45;outline-offset:3px;
+  }
+  #panel[data-kind=help] .binding {
+    display:flex;position:absolute;inset:0 0 -8px auto;width:var(--spine);
+    background:linear-gradient(to right,#10130955,transparent 25% 85%,#13150542),url('./brocade.svg') center top/22px auto,#284a43;
+    box-shadow:inset 1px 0 0 #b19765,inset 4px 0 #16362d, -2px 0 3px #74331126;
+    flex-direction:column;justify-content:space-between;padding-block:12%;align-items:flex-end;
+  }
+  .binding:before,.binding i {
+    content:'';position:absolute;right:54%;top:0;width:2px;height:100%;
+    background:linear-gradient(90deg,#bb9a64,#fff3c9);box-shadow:1px 1px 1.5px #100d07b0;
+  }
+  .binding i {position:relative;width:58%;height:2px;right:0;background:#e0ca97}
+  .binding i:before {content:'';position:absolute;left:-1px;top:-1px;width:4px;height:4px;background:#f1e2b6;border-radius:50%;box-shadow:0 0 1px 1px #13100ab0}
+  #panel[data-kind=help] #panel-inner {padding:40px var(--pad) 84px;min-height:0}
+  #panel dl {margin:0}
+  #panel dl>div {display:grid;grid-template-columns:105px 1fr;gap:16px;align-items:center;min-height:60px;padding:9px 0;border-top:1px solid #95784a45}
+  #panel dt {display:flex;gap:11px;align-items:center;font-size:18px;font-weight:600;letter-spacing:.14em}
+  #panel dt svg {width:29px;height:29px;color:#385a50;flex-shrink:0}
+  #panel .gilt {color:#986537}
+  #panel dd {font-size:16px;line-height:1.75;margin:0;color:#34352c;text-wrap:pretty}
+  #panel kbd {font:600 .88em Georgia,serif;letter-spacing:.04em;color:#8f3e29}
+  #panel nav {display:flex;width:max-content;align-items:center;gap:7px;margin:10px 0 0 -12px}
+  #panel nav svg {width:24px;height:24px}
+  #panel nav [aria-disabled=true] {opacity:.32;cursor:default}
+  #panel .folio {color:#6d4b2f;font-size:15px;letter-spacing:.06em}
+
+  #panel[data-kind=inkstone] {--paper-art:url('./lotus.jpg');width:min(576px,calc(100vw - 32px))}
+  #panel[data-kind=inkstone] #panel-inner {padding-block:64px 78px;padding-right:30%;min-height:min(320px,calc(100dvh - 60px))}
+  #panel[data-kind=inkstone]:before {outline:0}
+
+  @media(max-width:590px) {
+    #panel {--pad:clamp(24px,6.3vw,38px)}
+    #panel[data-kind=help] {--spine:20px}
+    #panel[data-kind=help] .paper-art:after {left:-14%;right:-3%}
+    #panel[data-kind=inkstone] .paper-art:after {left:-18%}
+    #panel .panel-close {top:8px;right:calc(8px + var(--spine))}
+    #panel[data-kind=help]:before,#panel[data-kind=inkstone]:before {inset:9px calc(9px + var(--spine)) 9px 9px}
+    #panel[data-kind=help] #panel-inner {padding-block:30px 74px}
+    #panel dl>div {grid-template-columns:74px 1fr;gap:10px;min-height:57px}
+    #panel dt {font-size:16px;gap:6px;letter-spacing:.07em}
+    #panel dt svg {width:22px;height:22px}
+    #panel dd {font-size:15px;line-height:1.55}
+    #panel h2 {margin-bottom:16px}
+    #panel nav {margin-top:6px}
+  }
+  @media(max-height:510px) {
+    #panel-inner {max-height:calc(100dvh - 34px)}
+    #panel:is([data-kind=help],[data-kind=inkstone]) #panel-inner {min-height:0;padding-block:28px 58px}
+    #panel[data-kind=help] .binding {padding-block:26px}
+    #panel dl>div {min-height:43px;padding-block:6px}
+    #panel .paper-art:after {opacity:.38}
+    #panel .panel-close {top:8px}
+  }
+}

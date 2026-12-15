@@ -1,0 +1,40 @@
+琴亭 · 音源与许可
+
+《阳关三叠》Yangguan Sandie，Charlie Huang (Charles R Tsua)，2013
+https://commons.wikimedia.org/wiki/File:Guqin-Yangguan_Sandie.ogg
+采用 CC BY-SA 3.0 Unported，完整录音从 Ogg 转码为 MP3，沿用原许可。
+https://creativecommons.org/licenses/by-sa/3.0/
+
+《流水》Liu Shui，川派，Charlie Huang，2006
+https://commons.wikimedia.org/wiki/File:Liu_Shui.ogg
+采用 CC BY 2.5 Generic，完整录音从 Ogg 转码为 MP3。
+https://creativecommons.org/licenses/by/2.5/
+
+弹奏单音取自 Charlie Huang 于 2006 年录制的古琴正调音阶 Zheng diao。
+https://commons.wikimedia.org/wiki/File:Zheng_diao.ogg
+录音作者已将其释入公有领域。剪分七个单音，滤除部分串音，平衡音量并以原弦振动延长尾音。
+按音、滑音和泛音以这些单音模拟。
+
+徽位与泛音参考 王悠荻《古琴十三徽》
+https://udywang.com/guqin-huiwei
+
+《酒狂》Jiu Kuang，Charlie Huang，2006
+https://commons.wikimedia.org/wiki/File:Jiu_Kuang.ogg
+《佩兰》Pei Lan，Charlie Huang，2006
+https://commons.wikimedia.org/wiki/File:Pei_Lan.ogg
+以上两首采用 CC BY 2.5 Generic，完整录音从 Ogg 转码为 MP3。
+https://creativecommons.org/licenses/by/2.5/
+
+《醉渔唱晚》Zuiyu Changwan，Charlie Huang (Charles R Tsua)，2013
+https://commons.wikimedia.org/wiki/File:Guqin-Zuiyu_Changwan.ogg
+采用 CC BY-SA 3.0 Unported，完整录音从 Ogg 转码为 MP3，沿用原许可。
+https://creativecommons.org/licenses/by-sa/3.0/
+
+跟弹和示范
+《秋风词》Qiu Feng Ci，Charlie Huang，2006
+https://commons.wikimedia.org/wiki/File:Qiu_Feng_Ci.ogg
+《秋风词 · 起句》根据上述 Charlie Huang 的《秋风词》录音开头约 21 秒整理。
+保留主音及大致时间，滑音简化为分次拨弦，弦位按游戏操作重新安排。采用 CC BY 2.5。
+https://creativecommons.org/licenses/by/2.5/
+大间调弦（散按）和小间调弦（泛音）取自清代《与古斋琴谱》卷三调弦指法，依序练习，时值为练习设置。
+https://www.shidianguji.com/zh/book/CADAL02095087/chapter/1lb3cojbtgjli

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Sasa 的箱庭手卷</title>
+  <meta name="description" content="AI 产品经理 Sasa 的作品与履历。了解 Mystery 的抽牌设计与 AVL-SubtitleOCR 的界面设计与开源交付。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./garden.css">
+  <link rel="stylesheet" href="./paper/portfolio.css?scroll=10">
+  <style>
+    body{min-height:100dvh;display:grid;place-items:center;background:linear-gradient(#13231e42,#10201d8c),url('./paper/garden-still.jpg') center/cover}
+    main{padding:32px 22px;text-align:center;text-shadow:0 1px 12px #000}
+    main a{font-size:.92rem;text-decoration:none;color:inherit}
+    main:has(+ dialog[open]){visibility:hidden}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>我的箱庭</h1>
+    <div class="actions">
+      <button class="primary" id="read">展卷 · 作品与履历</button>
+      <a class="secondary" href="./?view=seat&amp;look=table">进入 3D 庭院</a>
+    </div>
+    <noscript>请启用 JavaScript 浏览 Sasa 的作品与履历。</noscript>
+  </main>
+  <dialog id="panel" data-kind="profile" aria-labelledby="panel-title">
+    <form method="dialog" class="panel-close"><button aria-label="关闭">×</button></form>
+    <div id="panel-inner"></div>
+  </dialog>
+  <script type="module">
+    import { profile } from './content.mjs?scroll=10';
+    import { openPortfolio } from './paper/portfolio.mjs?scroll=10';
+    const panel = document.getElementById('panel');
+    const read = document.getElementById('read');
+    function reveal() {
+      openPortfolio(panel, document.getElementById('panel-inner'), profile, { '#mystery': 1, '#ocr': 2, '#career': 3 }[location.hash] ?? 0);
+      panel.showModal();
+    }
+    read.onclick = reveal;
+    panel.onclose = () => read.focus();
+    reveal();
+  </script>
+</body>
+</html>

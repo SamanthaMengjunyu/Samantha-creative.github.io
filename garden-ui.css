@@ -1,0 +1,142 @@
+/* The garden controls borrow their colours from the timber, silk and lanterns. */
+.classic .garden-only {display:none!important}
+body:not(.classic) {
+ --gold:#ecd29a; --porcelain:#fff6df; --ink:#15201c;
+ --veil:0 2px 5px #0b130ed9,0 0 12px #0c1108af,0 0 2px #0a1009;
+ .hud{font:500 16px var(--serif);color:var(--porcelain)}
+ .toolbar,.footer{inset-inline:max(env(safe-area-inset-left),clamp(16px,2.55vw,45px)); transition:opacity .7s,transform .65s}
+ .toolbar{top:max(env(safe-area-inset-top),22px)}
+ .footer{bottom:max(env(safe-area-inset-bottom),23px)}
+ .toolbar,.footer{z-index:1}
+ .toolbar-set{gap:16px;align-items:center}
+ .hud:before {content:'';position:absolute;inset:0;background:linear-gradient(#07110e5e,transparent 17%,transparent 84%,#0b130c57);transition:opacity .7s}
+ .hud button,.location,.notice{box-shadow:none; border:none;background:transparent;color:inherit;text-shadow:var(--veil);border-radius:0;padding:0;transition:color .24s,opacity .45s}
+ .hud button{font:inherit;letter-spacing:.1em;position:relative;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:9px}
+ .hud button:hover,.hud button[aria-pressed=true]{color:#ffe1a0}
+ .hud button:focus-visible{outline:1px solid var(--gold);outline-offset:3px;border-radius:6px}
+ .hud button:active .glyph{transform:scale(.9)}
+ .glyph{width:27px;height:27px;display:grid;place-items:center;color:var(--gold);transition:transform .25s;filter:drop-shadow(0 1px 3px #171505)}
+ .hud button:hover .glyph{transform:scale(1.08)}
+ .hud svg{width:100%;height:100%;display:block}
+ .hud .brand,#mute,#help,#seat {font-size:0;gap:0;width:46px;height:46px}
+ .hud .brand .glyph {width:47px;height:47px}
+ .glyph,.hud #almanac svg {color:var(--porcelain);filter:drop-shadow(0 1px 1px #14140f) drop-shadow(0 1px 5px #131608b0)}
+ .glyph {width:31px;height:31px}
+ #help .glyph {width:24px;height:24px}
+ .gilt,.gate {color:#f9d28c}
+ #weather,.period{display:none}
+ #mute[aria-pressed=false]:before{content:'';width:30px;position:absolute;border-top:2px solid;transform:rotate(45deg);z-index:1;box-shadow:0 1px 2px #191d19}
+ .hud :is(.brand,#help,#seat,#mute,#almanac):after {
+   content:attr(aria-label);position:absolute;top:calc(100% + 5px);width:max-content;pointer-events:none;
+   opacity:0;transition:opacity .16s;color:#fff6df;font:14px var(--serif);letter-spacing:.08em;
+   padding:6px 10px;border-radius:9px;background:#141e19b8;backdrop-filter:blur(9px);
+ }
+ .brand:after{left:0}
+ #mute:after,#help:after{right:0}
+ .hud :is(#help,#seat):after {top:auto;bottom:calc(100% + 5px)}
+ .hud:not(.choose) :is(.brand,#help,#seat,#mute,#almanac):focus-visible:after {opacity:1}
+ @media(hover:hover){.hud:not(.choose) :is(.brand,#help,#seat,#mute,#almanac):hover:after {opacity:1;transition-delay:.32s}}
+ #almanac {gap:9px;padding:0 14px;border-radius:24px;background:#121b1852;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1px #fff3}
+ #almanac svg{width:28px;height:28px}
+ #almanac b {width:1px;height:14px;background:#fff6}
+ #almanac i{margin:0 2px 3px 3px;width:7px;height:7px;border:solid var(--porcelain);border-width:0 1px 1px 0;transform:rotate(45deg);transition:transform .3s}
+ #almanac[aria-expanded=true] i{transform:translateY(3px) rotate(225deg)}
+ .location {transition:opacity .8s}
+ .location.faded {opacity:0}
+ .location{display:flex;align-items:center;font-size:18px;letter-spacing:.23em;gap:14px}
+ .location:before,.location:after{content:'';display:block}
+ .location:before{width:8px;height:8px;background:var(--gold);border:3px solid #342e1980;outline:1px solid var(--gold);transform:rotate(45deg)}
+ .location:after{width:65px;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+ .notice{font-size:15px;letter-spacing:.12em;bottom:31px;color:#fff7de;line-height:1.65;text-align:center}
+ .hotspots{transition:opacity .7s}
+ .hotspots button{display:block;width:48px;height:48px;position:absolute;font-size:0;translate:-24px -24px;transition:opacity .35s;isolation:isolate}
+ .hotspots button:before{content:'';position:absolute;left:17px;top:17px;width:12px;height:12px;border:1px solid var(--gold);border-radius:2px;transform:rotate(45deg);background:radial-gradient(circle,#ffedb5 0 25%,#663b15 28%,#36281454 50%,transparent 80%);box-shadow:0 0 4px #10130a,0 0 0 3px #2b211752,0 0 12px #f4c86886;transition:transform .34s,background .2s}
+ .hotspots button:after{position:absolute;left:50%;bottom:82%;padding:8px 23px 11px;white-space:nowrap;content:attr(data-hint);font:600 19px var(--serif);letter-spacing:.23em;opacity:0;transform:translate(-50%,8px);background:radial-gradient(ellipse,#17261dd9,transparent 72%);transition:opacity .22s,transform .3s;pointer-events:none;color:var(--porcelain);text-shadow:var(--veil)}
+ .hotspots button:is(.target,:focus-visible,:hover):before{transform:rotate(135deg) scale(1.28);background:radial-gradient(circle,#fff8db 0 30%,#d7aa54 41%,#855c1b99 45%,transparent 65%);box-shadow:0 0 10px #fbdc89,0 0 0 3px #27190580,0 0 0 4px #f6d490bd}
+ .hotspots button:is(.target,:focus-visible,:hover):after{opacity:1;transform:translate(-50%,0)}
+ .focusKey .hotspots button.target:after{content:"Ⓔ  " attr(data-hint)}
+ @media(pointer:coarse){.hotspots button:after{opacity:1;font-size:15px;bottom:88%}.touch-move button{border-radius:50%;background:#0d211b66;border:1px solid #dfc78a8f}}
+ .hud.still:not(.clean) :is(.toolbar,.footer),.hud.clean :is(.toolbar,.footer,.touch-move,.notice,.hotspots,.aim),.hud:is(.still,.clean):before{opacity:0}
+ .hud.still:not(.clean) .hotspots{opacity:.38}
+ .hud.clean {opacity:0;visibility:hidden}
+ .hud.clean button,.hud.still:not(.clean) :is(.toolbar,.footer) button{pointer-events:none}
+ #climate-panel {
+
+   position:absolute; z-index:2; pointer-events:auto;
+   right:max(14px,2.55vw,env(safe-area-inset-right)); top:max(76px,calc(env(safe-area-inset-top) + 54px));
+   width:min(286px,calc(100vw - 28px)); max-height:calc(100% - 88px - env(safe-area-inset-top));
+   overflow:auto; overscroll-behavior:contain; padding:8px 12px 4px;
+   color:#fffdf6; font:500 14px/1.4 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+   background:linear-gradient(140deg,#fffdf026,transparent 48%),rgb(19 26 26 / .49);
+   -webkit-backdrop-filter:blur(23px) saturate(125%);
+   backdrop-filter:blur(23px) saturate(125%);
+   border:1px solid #ffffff38; border-radius:23px;
+   box-shadow:inset 0 1px 0 #ffffff24,0 10px 34px #080e122e,0 2px 6px #0b100f14;
+   transform-origin:78% 0; animation:unfold .19s ease-out;
+ }
+ @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+   #climate-panel {background:#202927e6}
+ }
+ .climates,.times{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding-block:3px}
+ .times,.climate-tools{border-top:1px solid #ffffff2b}
+ #climate-panel button{color:#fff9e9;border-radius:50%;min-height:47px;text-shadow:none}
+ #climate-panel :is(.climates,.times) button {height:58px}
+ #climate-panel :is(.climates,.times) svg {width:50px;height:50px;filter:drop-shadow(0 1px 2px #16170f50);transition:transform .2s}
+ #climate-panel .gate {opacity:0;transition:opacity .22s}
+ #climate-panel button[aria-pressed=true] .gate {opacity:1}
+ #climate-panel button[aria-pressed=true] {color:#fff5ce;background:radial-gradient(circle,#fad49031,transparent 70%)}
+ #climate-panel button[aria-pressed=true] .gilt {color:#ffda8c}
+ #climate-panel button:is(:hover,:focus-visible) svg {transform:scale(1.08)}
+ #climate-panel button:active svg {transform:scale(.94)}
+ #climate-panel button:focus-visible {outline-offset:-2px}
+ .climate-tools {display:flex;align-items:center;justify-content:space-between;gap:4px}
+ .gloss {font:15px var(--serif);letter-spacing:.12em;color:var(--porcelain);text-shadow:var(--veil)}
+ #climate-panel .dismiss {width:44px}
+ #climate-panel .dismiss svg {width:24px;height:24px}
+ #climate-panel .cycle {padding-inline:9px;gap:11px;border-radius:20px}
+ #climate-panel .cycle svg {width:34px;height:34px}
+ .cycle span {margin-left:auto;width:41px;height:24px;border-radius:16px;background:#ffffff30;box-shadow:inset 0 0 0 1px #ffffff1a;transition:background-color .24s}
+ .cycle span:after {content:'';display:block;width:18px;height:18px;background:#fff;border-radius:50%;margin:3px;box-shadow:0 1px 4px #0003;transition:transform .24s}
+ .cycle[aria-checked=true] span {background:#f3d9a3}
+ .cycle[aria-checked=true] span:after {transform:translateX(17px);background:#34372d}
+ @media(max-width:650px){
+   .toolbar,.footer{inset-inline:14px}.toolbar .toolbar-set{max-width:none;flex-wrap:nowrap}
+   .toolbar-set{gap:6px}.location{font-size:15px;gap:8px}.location:after{display:none}
+   .notice{bottom:80px;font-size:13px}.hud .brand .glyph{width:40px;height:40px}
+ }
+ @media(max-height:410px){#climate-panel{top:68px;max-height:calc(100% - 72px)}.hud.choose .footer{visibility:hidden}}
+}
+@keyframes unfold{from{opacity:0;transform:translateY(-5px) scale(.93)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Two rows keep the seasonal symbols readable on small touch screens. */
+body:not(.classic) #climate-panel .climates button {
+  height: 67px; flex-direction: column; gap: 1px;
+  font: 13px/1.2 var(--serif); letter-spacing: .09em; border-radius: 14px;
+}
+body:not(.classic) #climate-panel .climates svg { width: 42px; height: 42px }
+body:not(.classic) #climate-panel .climates [aria-pressed="true"] span { color: var(--gold) }
+.classic #weather { flex-wrap: wrap; justify-content: flex-end }
+@media (max-height: 440px) {
+  body:not(.classic) #climate-panel .climates button { height: 49px; gap: 0; font-size: 12px }
+  body:not(.classic) #climate-panel .climates svg { width: 32px; height: 32px }
+}
+#climate-panel .breeze {
+  display:flex; justify-content:center; align-items:center; gap:7px;
+  min-height:29px; padding-bottom:4px; letter-spacing:.06em;
+  font-size:12px; font-variant-numeric:tabular-nums; color:#fff3d9;
+}
+#climate-panel .breeze svg {
+  width:17px; height:17px; stroke:var(--gold); fill:none; stroke-width:1.75; stroke-linecap:round;
+}
+
+/* The same moon gate frames the music controls in the garden and at the desk. */
+button:is(.playing,[aria-pressed=true]) [data-icon=playback] .play,
+button:not(.playing,[aria-pressed=true]) [data-icon=playback] .pause{display:none}
+button :is([data-icon=playback],[data-icon=close]){flex:none;pointer-events:none}
+#panel .panel-close svg{width:29px;height:29px}
+@media(prefers-reduced-motion:no-preference){
+  button :is([data-icon=playback],[data-icon=close]){transition:transform .2s ease-out}
+  button:is(:hover,:focus-visible) :is([data-icon=playback],[data-icon=close]){transform:scale(1.08)}
+  button:active :is([data-icon=playback],[data-icon=close]){transform:scale(.94)}
+}

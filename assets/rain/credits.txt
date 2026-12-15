@@ -1,0 +1,14 @@
+庭院听雨 · 声音来源
+
+雨幕
+Kresiek The Furry — AMB Rain Loop 2
+https://opengameart.org/content/amb-rain-loop-2
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+截取、均衡并转码为 rainfall.mp3。场景只使用这一条雨声，随天气和遮挡调节播放速度、音量与高频。
+
+雷声
+Gregor Quendel — Thunder / Lightning Ambience - Field Recording
+https://opengameart.org/content/thunder-lightning-ambience-field-recording
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+选取三段雷击与滚雷，剪辑、均衡、限幅、淡入淡出并转码为 thunder-1.mp3、thunder-2.mp3、thunder-3.mp3。
+播放时根据闪电方向和模拟距离调整声像、增益与延迟。

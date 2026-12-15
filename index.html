@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17231c">
+  <meta name="description" content="从池东步道走进苏式琴亭，在荷塘边坐一会儿。">
+  <link rel="icon" href="data:,">
+  <title>小拙亭 一隅观荷</title>
+  <link rel="stylesheet" href="./garden.css">
+  <link rel="stylesheet" href="./garden-ui.css?weather=1">
+  <link rel="stylesheet" href="./paper/reader.css?ui=3">
+  <link rel="stylesheet" href="./paper/portfolio.css?scroll=10">
+  <link rel="stylesheet" href="./writing/desk.css">
+  <link rel="stylesheet" href="./qin/player.css?desk=6">
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <main id="garden">
+    <div id="view" aria-label="小拙亭三维场景"></div>
+    <section id="welcome" class="welcome building" aria-labelledby="title">
+      <canvas class="garden-plan" aria-hidden="true"></canvas>
+      <div class="entry-card">
+        <h1 id="title">小拙亭 一隅观荷</h1>
+        <div id="entry-actions" class="actions" hidden>
+          <button id="enter" class="primary">进入 3D 庭院</button>
+          <button id="go-seat" class="secondary">坐下赏景</button>
+          <button id="welcome-profile" class="text-button">展卷 · 作品与履历</button>
+        </div>
+        <div class="plan-progress">
+          <div class="plan-rule" aria-hidden="true"><i></i></div>
+          <div id="load-status" role="status" aria-live="polite">铺地开池</div>
+          <output aria-hidden="true">0%</output>
+        </div>
+      </div>
+    </section>
+    <section id="hud" class="hud" aria-label="庭院操作" hidden>
+      <header class="toolbar">
+        <button id="return-home" class="brand" title="返回首页">小拙亭 一隅观荷</button>
+        <div class="toolbar-set">
+          <div id="weather" class="weather" role="group" aria-label="天气">
+            <button data-weather="sun" aria-pressed="true">晴</button>
+            <button data-weather="cloud" aria-pressed="false">阴</button>
+            <button data-weather="rain" aria-pressed="false">细雨</button>
+            <button data-weather="mist" aria-pressed="false">薄雾</button>
+            <button data-weather="downpour" aria-pressed="false">暴雨</button>
+            <button data-weather="storm" aria-pressed="false">雷雨</button>
+            <button data-weather="snow" aria-pressed="false">小雪</button>
+            <button data-weather="blizzard" aria-pressed="false">大雪</button>
+          </div>
+          <label class="period">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+            <select id="period" aria-label="时段">
+              <option value="dawn">清晨</option>
+              <option value="day" selected>白天</option>
+              <option value="dusk">暮色</option>
+              <option value="night">夜晚</option>
+              <option value="auto">昼夜循环</option>
+            </select>
+          </label>
+          <button id="mute" aria-pressed="false" title="庭院环境声">环境声</button>
+        </div>
+      </header>
+      <div id="qin-mini" role="group" aria-label="琴曲播放" hidden>
+        <button id="qin-stop" aria-label="暂停琴曲"></button>
+        <button id="qin-end" aria-label="结束听曲" title="结束听曲"></button>
+      </div>
+      <div id="hotspots" class="hotspots" aria-label="可交互道具"></div>
+      <div id="aim" class="aim" aria-hidden="true" hidden></div>
+      <div id="touch-move" class="touch-move" aria-label="移动">
+        <button data-key="KeyW" aria-label="向前" class="up">↑</button>
+        <button data-key="KeyA" aria-label="向左" class="left">←</button>
+        <button data-key="KeyS" aria-label="后退" class="down">↓</button>
+        <button data-key="KeyD" aria-label="向右" class="right">→</button>
+      </div>
+      <footer class="footer">
+        <span id="position-label" class="location">池东步道</span>
+        <div class="toolbar-set">
+          <button id="desk-light" hidden>点烛</button>
+          <button id="seat">坐下赏景</button>
+          <button id="help" title="操作说明" aria-label="操作说明">?</button>
+        </div>
+      </footer>
+      <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    </section>
+    <dialog id="panel" aria-labelledby="panel-title">
+      <div class="paper-art garden-only" aria-hidden="true"></div>
+      <div class="binding garden-only" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <form method="dialog" class="panel-close"><button aria-label="关闭"></button></form>
+      <div id="panel-inner"></div>
+    </dialog>
+    <noscript><span class="no-script">请启用 JavaScript 后进入庭院。</span></noscript>
+  </main>
+  <script type="module" src="./garden.mjs?pen=1&amp;garden=9&amp;scroll=10"></script>
+</body>
+</html>
