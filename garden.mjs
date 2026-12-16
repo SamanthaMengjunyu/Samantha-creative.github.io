@@ -731,6 +731,7 @@ function loadQuietly(key) {
 async function enter(mode) {
   if (changing) return;
   changing = true;
+  setAmbience(true);
   ui.enter.disabled = ui.goSeat.disabled = true;
   ui.entryActions.hidden = true;
   const requested=params.get('view');
@@ -881,6 +882,7 @@ async function enter(mode) {
   } catch (error) {
     console.error(error);
     active=false;
+    setAmbience(false);
     plan?.dispose();
     ui.entryActions.hidden = false;
     ui.status.textContent = '3D 庭院暂时无法载入，请重试。';
@@ -1508,23 +1510,48 @@ $('#return-home').addEventListener('click', () => {
   frameRequest = 0;
   keys.clear();
   qin.stop();
-  audio.enabled = false;
-  audio.changeWeather(weather);
-  ui.mute.setAttribute('aria-pressed', 'false');
+  setAmbience(false);
   ui.hud.hidden = true;
   ui.welcome.hidden = false;
   ui.entryActions.hidden = false;
   ui.status.textContent = '';
   ui.enter.focus();
 });
-ui.mute.addEventListener('click', async () => {
+// Autoplay may leave resume() pending until a gesture. Keep the switch
+// responsive and honour a mute even if an earlier resume finishes later.
+let ambienceWanted = false;
+function setAmbience(on) {
+  ambienceWanted = on;
+  ui.mute.setAttribute('aria-pressed', String(on));
+  if (on) return void startAmbience();
+  audio.enabled = false;
+  audio.syncVolume();
+}
+
+async function startAmbience() {
   try {
-    const enabled = await audio.toggleAmbience();
-    ui.mute.setAttribute('aria-pressed', String(enabled));
-  } catch {
+    const running = await audio.wake();
+    if (!ambienceWanted || audio.enabled) return;
+    if (!running) return setAmbience(false);
+    if (!audio.ambience) audio.createAmbience();
+    audio.enabled = true;
+    audio.syncVolume();
+  } catch (error) {
+    if (error.name === 'NotAllowedError' || !ambienceWanted || audio.enabled) return;
+    setAmbience(false);
     showNotice('环境声暂时无法播放');
   }
-});
+}
+
+ui.mute.addEventListener('click', () => setAmbience(!ambienceWanted));
+function resumeAmbience(event) {
+  if (!ambienceWanted || audio.context?.state === 'running') return;
+  if (event.target.closest?.('#mute, #ambient')) return;
+  void startAmbience();
+}
+for (const gesture of ['pointerdown', 'pointerup', 'keydown', 'click']) {
+  window.addEventListener(gesture, resumeAmbience, { capture: true, passive: true });
+}
 
 void enter(params.get('view') === 'seat' ? 'seat' : 'walk').then(() => {
   const sheet = params.get('sheet');
