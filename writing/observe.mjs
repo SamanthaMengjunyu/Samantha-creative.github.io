@@ -12,7 +12,6 @@ export function createObservation({stage,objects,holder,ui,act,resume,wake}){
     scroll:[-.43,1.166,-1.38,'展卷'],
     brush:[-.938,1.24,-1.423,'提笔'],
     qin:[-.749,1.187,-1.58,'播放琴曲'],
-    inkstone:[-1.071,1.163,-1.772,'观砚'],
     candle:[-1.483,1.205,-1.45,'点烛']
   };
   const marks=new Map();
