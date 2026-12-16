@@ -16,6 +16,22 @@
   <script type="importmap">
     {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
   </script>
+  <link rel="modulepreload" href="./garden-build.mjs">
+  <link rel="modulepreload" href="./garden-plan.mjs">
+  <link rel="modulepreload" href="./garden-wash.mjs">
+  <link rel="modulepreload" href="./garden-inscription.mjs">
+  <style>
+    .building:not(.started) h1 {animation:title-wait .25s .6s forwards}
+    @keyframes title-wait {to{color:#18352e}}
+    .quick-read {display:none}
+    .building .quick-read {
+      display:block;position:absolute;top:max(12px,env(safe-area-inset-top));right:3%;
+      color:#42574a;font:15px/1.6 var(--serif);text-underline-offset:5px;
+      padding:10px;pointer-events:auto;
+    }
+    .revealing .quick-read {display:none}
+    @media(max-height:480px){.building .quick-read{top:0;right:1%;font-size:13px}}
+  </style>
 </head>
 <body>
   <main id="garden">
@@ -24,6 +40,7 @@
       <canvas class="garden-plan" aria-hidden="true"></canvas>
       <div class="entry-card">
         <h1 id="title">小拙亭 一隅观荷</h1>
+        <a class="quick-read" href="./portfolio.html">直接看作品与履历</a>
         <div id="entry-actions" class="actions" hidden>
           <button id="enter" class="primary">进入 3D 庭院</button>
           <button id="go-seat" class="secondary">坐下赏景</button>
@@ -93,6 +110,7 @@
     </dialog>
     <noscript><span class="no-script">请启用 JavaScript 后进入庭院。</span></noscript>
   </main>
-  <script type="module" src="./garden.mjs?pen=1&amp;garden=9&amp;scroll=10"></script>
+  <script type="module" src="./garden.mjs?pen=1&amp;garden=10&amp;scroll=10"
+    onerror="document.getElementById('load-status').textContent='加载失败，请刷新重试'"></script>
 </body>
 </html>
