@@ -18,12 +18,99 @@ export function createListening(audio,root,onPlaying){
 
   const $=s=>root.querySelector(s), media=new Audio();
   media.preload='none';
-  const button=$('.q-order'), options=$('.q-options'), play=$('.q-play'), slider=$('input');
+  const button=$('.q-order'), options=$('.q-options'), play=$('.q-play'), slider=$('.q-seek');
   const times=root.querySelectorAll('time');
   const inView=()=>!root.hidden&&root.dataset.mode==='listen';
-  let order='sequence',index=0,loaded=-1,position=0,playing=false,finished=false;
+  let order='sequence',index=0,loaded=-1,position=0,state='paused',finished=false;
   let history=[],ahead=[],bag=[],revision=0,fadeTimer,gain,fadeFrame;
   let idleTimer,dragging=false,request,objectUrl;
+  // Store the last audible level. Muting is local to this visit.
+  const levelKey='garden.qin.volume';
+  const controls=[];
+  let level=100,previousLevel=100,opened=null;
+  try{
+    const saved=Number(localStorage.getItem(levelKey));
+    if(Number.isInteger(saved)&&saved>0&&saved<=100)level=previousLevel=saved;
+  }catch{}
+  const speaker=`<svg viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+    <path d="M3 10h5l6-5v18l-6-5H3Z"/><path class="q-sound" d="M18 10q4 4 0 8"/><path class="q-loud" d="M21 6q8 8 0 16"/><path class="q-silent" d="m18 11 7 7m0-7-7 7"/>
+  </svg>`;
+  function syncLevel(){
+    for(const {wrap,trigger,mute,range,value} of controls){
+      wrap.dataset.level=level===0?'off':level<50?'low':'high';
+      trigger.title='琴曲音量 '+level+'%';
+      trigger.setAttribute('aria-label',trigger.title);
+      mute.title=level?'静音':'恢复声音';
+      mute.setAttribute('aria-label',mute.title);
+      range.value=level;
+      range.setAttribute('aria-valuetext',level+'%');
+      range.style.setProperty('--progress',level+'%');
+      value.textContent=level+'%';
+    }
+  }
+  function setLevel(n){
+    level=n;
+    if(n>0){
+      previousLevel=n;
+      try{localStorage.setItem(levelKey,String(n))}catch{}
+    }
+    if(state==='playing')ramp(level/100,.035);
+    syncLevel();
+  }
+  function closeLevel(){
+    if(!opened)return;
+    opened.panel.hidden=true;
+    opened.trigger.setAttribute('aria-expanded','false');
+    opened=null;
+    wake();
+  }
+  function addVolume(before,id){
+    const wrap=document.createElement('div');
+    wrap.className='q-level';
+    wrap.innerHTML=`<button type="button" class="q-volume" aria-expanded="false" aria-controls="level-${id}">${speaker}</button>
+      <div class="q-level-panel" id="level-${id}" role="group" aria-label="琴曲音量" hidden>
+        <button type="button" class="q-mute">${speaker}</button>
+        <input type="range" min="0" max="100" step="1" aria-label="琴曲音量">
+        <span class="q-percent"></span>
+      </div>`;
+    before.before(wrap);
+    const trigger=wrap.querySelector('.q-volume'),panel=wrap.querySelector('.q-level-panel');
+    const mute=wrap.querySelector('.q-mute'),range=wrap.querySelector('input');
+    const item={wrap,trigger,panel,mute,range,value:wrap.querySelector('.q-percent')};
+    controls.push(item);
+    trigger.onclick=()=>{
+      const show=opened!==item;
+      closeLevel();
+      if(!show)return;
+      menu(false);
+      opened=item;
+      trigger.setAttribute('aria-expanded','true');
+      panel.hidden=false;
+      range.focus({preventScroll:true});
+      wake();
+    };
+    mute.onclick=()=>setLevel(level?0:previousLevel);
+    range.oninput=()=>setLevel(range.valueAsNumber);
+    syncLevel();
+  }
+  addVolume($('.q-order-wrap'),'player');
+  addVolume(document.querySelector('#qin-end'),'garden');
+  for(const name of ['pointerdown','focusin']){
+    document.addEventListener(name,e=>{
+      if(opened&&!opened.wrap.contains(e.target))closeLevel();
+    },true);
+  }
+  window.addEventListener('keydown',e=>{
+    if(opened && e.key==='Escape'){
+      e.preventDefault();e.stopImmediatePropagation();
+      const trigger=opened.trigger;
+      closeLevel();trigger.focus({preventScroll:true});
+    }else if(e.target.closest?.('.q-level') && (e.key.startsWith('Arrow') || e.code==='Space' || e.key==='Enter')){
+      // Let the native slider and buttons handle their keys without moving the avatar.
+      e.stopImmediatePropagation();
+    }
+  },true);
+
   function refill(){
     bag=tracks.map((_,i)=>i).filter(i=>i!==index);
     for(let i=bag.length-1;i>0;i--){
@@ -80,9 +167,9 @@ export function createListening(audio,root,onPlaying){
   function wake(){
     clearTimeout(idleTimer);
     if(root.classList.contains('q-idle')){root.classList.remove('q-idle');progress();}
-    if(!inView()||!playing||dragging||!options.hidden||!$('aside').hidden)return;
+    if(!inView()||state!=='playing'||opened||dragging||!options.hidden||!$('aside').hidden)return;
     idleTimer=setTimeout(()=>{
-      if(inView()&&playing)root.classList.add('q-idle');
+      if(inView()&&state==='playing')root.classList.add('q-idle');
     },4000);
   }
   root.addEventListener('pointerdown',e=>{
@@ -108,14 +195,18 @@ export function createListening(audio,root,onPlaying){
     slider.style.setProperty('--progress',(100*Number(slider.value)/Number(slider.max)).toFixed(2)+'%');
   }
   function render(){
+    const loading=state==='loading',playing=state==='playing';
+    play.title=loading?'正在加载琴曲，点击取消':playing?'暂停':'播放';
+    play.setAttribute('aria-label',play.title);
+    play.classList.toggle('loading',loading);
+    play.classList.toggle('playing',playing);
     if(inView()){
       $('.q-meta strong').textContent=tracks[index].title;
       $('.q-credit').textContent=tracks[index].credit;
-      play.setAttribute('aria-label',playing?'暂停':'播放');
-      play.classList.toggle('playing',playing);
+      $('.q-info').textContent=loading?'正在载入琴曲…':'';
       progress();
     }
-    onPlaying(playing,playing||loaded!==-1,tracks[index].title);
+    onPlaying(playing,loading||playing||loaded!==-1,tracks[index].title,loading);
   }
   function connect(){
     if(gain||tracks.some(t=>new URL(t.url,document.baseURI).origin!==location.origin))return;
@@ -124,6 +215,9 @@ export function createListening(audio,root,onPlaying){
       const bus=ctx.createGain();
       ctx.createMediaElementSource(media).connect(bus).connect(ctx.destination);
       gain=bus.gain;
+      // A pause or track change before the first play can mute the element.
+      // Once connected, let the Web Audio gain alone control the fade.
+      media.volume=1;
     }catch{/* Older browsers can still ramp the element volume. */}
   }
   function ramp(to,seconds){
@@ -146,8 +240,8 @@ export function createListening(audio,root,onPlaying){
   }
   function pause({reset=false,fade=false}={}){
     revision++;request?.abort();
-    const gradual=fade&&playing&&!media.paused&&!media.ended;
-    playing=false;
+    const gradual=fade&&state==='playing'&&!media.paused&&!media.ended;
+    state='paused';
     ramp(0,gradual ? .78 : 0);
     if(reset){position=0;index=0;loaded=-1;finished=false;setOrder(order);}
     const settle=()=>{
@@ -162,16 +256,14 @@ export function createListening(audio,root,onPlaying){
     if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}
     if(media.hasAttribute('src')){media.removeAttribute('src');media.load();}
   }
-  async function start(automatic=false){
-    if(playing)return;
+  async function start(){
+    if(state!=='paused')return;
     if(finished){index=0;position=0;loaded=-1;finished=false;}
-    if(inView())$('.q-info').textContent='';
     const token=++revision;
-    audio.wake().catch(()=>{});
+    const awake=audio.wake().catch(()=>false);
     connect();
-    playing=true;
-    render();
-    if(!automatic)wake();
+    state='loading';
+    render();wake();
     try{
       if(loaded!==index){
         ramp(0,0);
@@ -181,7 +273,7 @@ export function createListening(audio,root,onPlaying){
         // Keep only the current built-in track as a seekable local blob.
         if(url.startsWith('./assets/qin/')){
           request=new AbortController();
-          const response=await fetch(url,{signal:request.signal});
+          const response=await fetch(url,{signal:request.signal,priority:'high'});
           if(!response.ok)throw Error('Recording '+response.status);
           const data=await response.blob();
           if(token!==revision)return;
@@ -191,31 +283,37 @@ export function createListening(audio,root,onPlaying){
         loaded=index;
         if(position)media.currentTime=position;
       }
+      if(gain && !(await awake))throw Error('Audio context unavailable');
+      if(token!==revision)return;
       if(media.paused)ramp(0,0);
-      ramp(1,.25);
       await media.play();
+      if(token!==revision)return;
+      state='playing';
+      ramp(level/100,.25);
+      render();wake();
     }catch{
       if(token!==revision)return;
-      pause();
+      loaded=-1;
+      pause();releaseSource();
       if(inView())$('.q-info').textContent='琴音未能载入，请再试一次';
     }
   }
   function change(delta,automatic=false){
-    const resume=playing;
+    const resume=state!=='paused';
     const next=nextIndex(delta,automatic);
-    revision++;request?.abort();playing=false;finished=false;
+    revision++;request?.abort();state='paused';finished=false;
     ramp(0,0);media.pause();
     index=next;position=0;
     if(loaded===index)media.currentTime=0;
     else{loaded=-1;releaseSource();}
-    if(resume)start(automatic);
+    if(resume)start();
     else render();
   }
   function toggle(){
-    if(playing)pause({fade:true});else start();
+    if(state!=='paused')pause({fade:true});else start();
   }
   media.onended=()=>{
-    if(!playing||!media.ended)return;
+    if(state!=='playing'||!media.ended)return;
     if(order==='sequence'&&index===tracks.length-1){
       finished=true;pause();
     }else change(1,true);
@@ -227,12 +325,12 @@ export function createListening(audio,root,onPlaying){
     progress();
   };
   play.onclick=toggle;
-  return {toggle,pause,change,wake,render,
+  return {toggle,pause,change,wake,render,addVolume,
     get title(){return tracks[index].title},
     dismissMenu(){
       if(options.hidden)return false;
       menu(false);button.focus({preventScroll:true});return true;
     },
-    leave(){dragging=false;menu(false);clearTimeout(idleTimer);}
+    leave(){closeLevel();dragging=false;menu(false);clearTimeout(idleTimer);}
   };
 }
