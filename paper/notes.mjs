@@ -5,8 +5,18 @@ const film = document.querySelector('video');
 const pet = document.querySelector('#pet');
 const toggle = document.querySelector('.playback button');
 const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
-const still = pet.src;
-const clip = new URL('chestnut.gif',import.meta.url).href;
+// Keep the first GIF frame for visitors who prefer reduced motion.
+const clip = pet.src;
+let still;
+function freezePet(){
+  if(still || !pet.naturalWidth)return;
+  const frame=document.createElement('canvas');
+  frame.width=pet.naturalWidth;frame.height=pet.naturalHeight;
+  frame.getContext('2d').drawImage(pet,0,0);
+  still=frame.toDataURL();
+  animatePet();
+}
+pet.addEventListener('load',freezePet,{once:true});
 let active = -1;
 let wantsMotion = !reducedMotion.matches;
 let inView = false;
@@ -27,12 +37,15 @@ markChapter();
 function animatePet() {
   const playing = inView && wantsMotion && !document.hidden;
   const target = playing ? clip : still;
-  if (pet.src !== target) pet.src = target;
+  if (target && pet.src !== target) pet.src = target;
+  pet.style.visibility=target?'visible':'hidden';
   toggle.textContent = playing ? '停止动图' : '播放动图';
 }
+freezePet();
+animatePet();
 toggle.hidden = false;
 toggle.onclick = () => {
-  wantsMotion = pet.src !== clip;
+  wantsMotion = !wantsMotion;
   animatePet();
 };
 reducedMotion.onchange = e => { wantsMotion = !e.matches; animatePet(); };
