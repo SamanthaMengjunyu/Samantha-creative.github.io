@@ -1,12 +1,12 @@
 import modelVersions from './model-versions.mjs';
 import {loadDetail,linkDetail} from './detail.mjs';
 import {prepareSky} from './sky-upload.mjs';
-import {modelPool,priority} from './streaming.mjs';
+import {modelPool,priority} from './streaming.mjs?desk=1';
 import { entryMaps, finishEntry, setDesk } from './entry-art.mjs';
-import { createWriting } from './writing/desk.mjs';
+import { createWriting } from './writing/desk.mjs?music=1';
 import { showPlan } from './garden-intro.mjs?pages=1';
 import { brushSpot } from './writing/holder.mjs';
-import { createQin } from './qin/player.mjs?desk=6';
+import { createQin } from './qin/player.mjs?desk=8';
 import { openBook } from './paper/reader.mjs?pen=1';
 import { markFocus, syncClimate, setSeatIcon, showWind } from './garden-ui.mjs?qin=2';
 import { climateAt, periods } from './climate.mjs?storm=1';
@@ -108,15 +108,23 @@ for (const [tag, spot] of Object.entries(hotspotData)) {
   spot.anchor = toWorld(spot.x, spot.north, {scroll: 1.166, inkstone: 1.158}[tag] ?? spot.y);
 }
 
-const stopQin=$('#qin-stop');
+const stopQin=$('#qin-stop'),miniQin=$('#qin-mini');
+let qinNoticeTimer;
 const deskLight=$('#desk-light');
 deskLight.onclick=()=>act('candle');
-const qin=createQin(audio,(playing,available,title)=>{
-  $('#qin-mini').hidden=!available;
-  stopQin.setAttribute('aria-label',playing?'暂停琴曲':'继续听曲');
-  stopQin.title=title;
+const qin=createQin(audio,(playing,available,title,loading)=>{
+  miniQin.hidden=!available;
+  // A slow track can start after the seated controls have faded.
+  if(playing && stopQin.classList.contains('loading')){
+    clearTimeout(qinNoticeTimer);
+    miniQin.classList.add('q-recent');
+    qinNoticeTimer=setTimeout(()=>miniQin.classList.remove('q-recent'),4000);
+  }
+  stopQin.classList.toggle('loading',loading);
+  stopQin.setAttribute('aria-label',loading?'琴曲加载中，点击取消':playing?'暂停琴曲':'继续听曲');
+  stopQin.title=loading?title+' · 加载中，点击取消':title;
   stopQin.classList.toggle('playing',playing);
-  hotspotData.qin.button.textContent=playing?'琴曲播放中':hotspotData.qin.label;
+  hotspotData.qin.button.textContent=loading?'琴曲加载中':playing?'琴曲播放中':hotspotData.qin.label;
 },()=>act('candle'),reducedMotion);
 
 stopQin.addEventListener('click',qin.toggleMusic);
@@ -417,12 +425,11 @@ const inFlight=new Map(),failed=new Set();
 let nextCheck=0,settled=false;
 
 // Reserve the last part of each section for decoding, materials and the scene swap.
-// The desk is optional. Its own notice is shown only when the visitor approaches it.
 function gardenMeter(){
   const box=$('#garden-progress');
   if(!box || params.has('hold') || !quick)return null;
   const arc=$('#garden-arc'),label=$('#garden-detail-label'),retry=$('#garden-retry');
-  const sections=Object.keys(filenames).filter(name=>name!=='desk');
+  const sections=Object.keys(filenames);
   const sizes=new Map(sections.flatMap(name=>filenames[name]).map(path=>
     [path,modelVersions[path.split('?')[0]][1]]));
   const total=[...sizes.values()].reduce((sum,bytes)=>sum+bytes,0);
@@ -497,7 +504,7 @@ function schedule(now){
   meter?.render();
   if(!navigator.onLine)return;
   const dark=climateAt(period,weather).lamp>.05;
-  const wanted=priority({...position,heading,pitch,seated,watching:!!viewing,dark});
+  const wanted=priority({...position,heading,pitch,watching:!!viewing,dark});
   const next=wanted.find(k=>!completed.has(k)&&!failed.has(k));
   if(!next && !settled && !inFlight.size){
     settled=true;
@@ -505,14 +512,15 @@ function schedule(now){
   }
   if(!next||inFlight.has(next))return;
   // Keep a second lane for explicit changes of viewpoint or time of day.
-  const urgent=next==='desk'||(next==='lamps'&&dark)||(next==='background'&&wanted[0]==='background');
+  const urgent=next==='desk'||(next==='lamps'&&dark)||(next==='background'&&!!viewing);
   if(!inFlight.size || (urgent && inFlight.size<2))void startSection(next);
 }
 function improve(){
   streaming=true;
   meter?.render();
   performance.mark('can-walk');
-  nextCheck=performance.now()+680;
+  nextCheck=0;
+  if(navigator.onLine && !params.has('hold') && !completed.has('desk'))void startSection('desk');
 }
 window.addEventListener('online',()=>{
   failed.clear();settled=false;nextCheck=0;
