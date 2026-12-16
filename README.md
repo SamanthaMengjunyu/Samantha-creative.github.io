@@ -35,7 +35,7 @@
 - [星云之间 · Mystery](https://samanthamengjunyu.github.io/Samantha-creative.github.io/portfolio.html#mystery)　我把手的动作放进洗牌的过程，从鼠标的一次停顿，到手机的一次轻摇。
 - [画中取字 · AVL-SubtitleOCR](https://samanthamengjunyu.github.io/Samantha-creative.github.io/portfolio.html#ocr)　我为团队的字幕提取工具设计了 Windows 界面。点一句字幕，原片就停在对应画面，改字和调时间都在这一页。
 
-卷外还有[四则造物手记](https://samanthamengjunyu.github.io/Samantha-creative.github.io/notes.html)。其中一则写的是一只叫小栗的像素猫，以及它为什么偏偏在这时候停下来发呆。
+卷外还有[四则造物手记](https://samanthamengjunyu.github.io/Samantha-creative.github.io/notes.html)。其中一则写的是[灰虎斑小栗](https://samanthamengjunyu.github.io/Samantha-creative.github.io/notes.html#cat)。给像素猫绑好骨骼，怎样让它抬头挺胸时，两只前爪还稳稳踩在原地？
 
 ### 游园小笺
 
