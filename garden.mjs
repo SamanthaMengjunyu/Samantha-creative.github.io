@@ -1,3 +1,7 @@
+import {loadDetail,linkDetail} from './detail.mjs';
+import {prepareSky} from './sky-upload.mjs';
+import {modelPool,priority} from './streaming.mjs';
+import { entryMaps, finishEntry, setDesk } from './entry-art.mjs';
 import { createWriting } from './writing/desk.mjs';
 import { showPlan } from './garden-intro.mjs?pages=1';
 import { brushSpot } from './writing/holder.mjs';
@@ -5,7 +9,7 @@ import { createQin } from './qin/player.mjs?desk=6';
 import { openBook } from './paper/reader.mjs?pen=1';
 import { markFocus, syncClimate, setSeatIcon, showWind } from './garden-ui.mjs?qin=2';
 import { climateAt, periods } from './climate.mjs?storm=1';
-import { createSight } from './sight.mjs?pond=1';
+import { createSight } from './sight.mjs?pond=3';
 import { createGardenLight } from './garden-light.mjs?weather=1';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -19,11 +23,11 @@ import { createPondMotion } from './pond-motion.mjs?storm=1';
 import { GardenSound } from './sound.mjs?qin=1';
 import { createWeather } from './weather-fx.mjs?storm=1';
 import { createWater, setWaterHorizon } from './water.mjs?pond=1';
-import { loadLotusIndices, plantPond } from './pond-lotus.mjs?pond=1';
-import { loadHorizon } from './horizon.mjs?weather=1';
+import { loadLotusIndices, plantPond } from './pond-lotus.mjs?pond=2';
+import { loadHorizon } from './horizon.mjs?weather=2';
 import { dressGate, loadGateIndices } from './gate.mjs?court=1';
 import { dressCourt } from './courtyard.mjs';
-import { loadDisplay } from './display.mjs?light=1';
+import { loadDisplay } from './display.mjs?light=2';
 import { createSurfaceFinish } from './surfaces.mjs?shore=6';
 import { addGardenLamps, arrangeLanterns, lightLanterns, prepareLamp } from './lanterns.mjs?night=4';
 import { createCandle } from './candle.mjs?jade=4';
@@ -42,6 +46,10 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const breeze = createBreeze(reducedMotion);
 const periodControl = $('#period');
 const params = new URLSearchParams(location.search);
+const quality={detail:!params.has('original')&&!params.has('exact'),lights:!params.has('original'),pool:!params.has('original')};
+const quick = (!params.has('view') || ['entry','walk'].includes(params.get('view'))) && !params.has('sheet') && !params.has('full');
+const lightweight = new Map();
+let previewReady = false, streaming = false;
 const initialWeather = params.get('weather');
 const initialPeriod = params.get('time');
 if ([...periodControl.options].some(o => o.value === initialPeriod)) periodControl.value = initialPeriod;
@@ -125,7 +133,7 @@ async function setup() {
   renderer.domElement.setAttribute('aria-label', '庭院视野，拖动环顾');
   ui.view.append(renderer.domElement);
   scene = new THREE.Scene();
-  registerSight = createSight(scene);
+  registerSight = createSight(scene,quality);
   scene.background = new THREE.Color(0xa7b4a8);
   scene.fog = new THREE.FogExp2(0xa7b4a8, .008);
   camera = new THREE.PerspectiveCamera(53, 1, .035, 85);
@@ -148,9 +156,10 @@ async function setup() {
   sunLight.shadow.radius = mobile ? 1.4 : 2.65;
   scene.add(skyLight, sunLight);
   addGardenLamps(scene, nightLamps);
+  if(quality.lights && climateAt(period,weather).lamp===0)for(const {lamp} of nightLamps)lamp.visible=false;
   candle = createCandle(scene, finishSurface.dusk, reducedMotion, hotspotData.candle.button);
   atmosphere = createWeather(scene,mobile,reducedMotion,audio);
-  photoTexture = loadHorizon(scene, renderer, mobile).then(uniforms => {
+  photoTexture = loadHorizon(scene, renderer, mobile, quick).then(uniforms => {
     horizon = uniforms;
     setWaterHorizon(water, horizon);
   });
@@ -171,28 +180,283 @@ function resize() {
   if (active && !ui.welcome.hidden) ensureRenderLoop();
 }
 
-// Leave bandwidth for the intro, textures and interactive controls.
-const modelQueue = [];
-let modelSlots = mobile ? 2 : 4;
-async function loadModel(path, onProgress) {
-  if (modelSlots) modelSlots--;
-  else await new Promise(resolve => modelQueue.push(resolve));
-  try {
-    for (let attempt=0; ; attempt++) {
-      try {
-        return await loader.loadAsync('./assets/' + path, onProgress);
-      } catch (error) {
-        const status = error.response?.status;
-        if (attempt || (status && status < 500 && status !== 408 && status !== 429)) throw error;
-        await new Promise(resolve => setTimeout(resolve, 800));
-      }
-    }
-  } finally {
-    if (modelQueue.length) modelQueue.shift()();
-    else modelSlots++;
+let lastInput=-1000,deskIntent=0;
+const moving=()=>!!(keys.size||approach||drag||qin.active||writing?.active||performance.now()-lastInput<210);
+async function quietFrame(){
+  await yieldFrame();
+  while(previewReady && (!active || moving() || document.hidden))await pause(90);
+}
+const models=modelPool(mobile,async (bytes,name)=>{
+  if(previewReady)await quietFrame();
+  return loader.parseAsync(bytes,'./assets/');
+});
+const loadModel=(path,progress)=>models.load(path,progress,path.startsWith('04-')||path==='entry.glb');
+
+const pause = ms => new Promise(resolve=>setTimeout(resolve,ms));
+const yieldFrame = () => new Promise(resolve=>requestAnimationFrame(resolve));
+async function loadPreview(plan) {
+  let step=0;
+  const advance=(n)=>{step+=n;plan?.progress(.02+step)};
+  let modelProgress=0;
+  const [model,maps]=await Promise.all([
+    loadModel('entry.glb', e=>{
+      const next=Math.min(1,e.loaded/(e.total||2964096));
+      if(next>modelProgress){advance((next-modelProgress)*.26);modelProgress=next}
+    }),
+    entryMaps().then(maps=>{advance(.12);return maps}),
+    gardenLight.ready.then(()=>advance(.12)),finishReady.then(()=>advance(.06)),photoTexture.then(()=>advance(.22))
+  ]);
+  plan?.progress(.79);
+  const groups = new Map();
+  let pond;
+  for(const child of [...model.scene.children]){
+    const key=child.userData.section;
+    if(key==='pond'){pond=child;continue}
+    if(!groups.has(key))groups.set(key,new THREE.Group());
+    groups.get(key).add(child);
+    child.material.flatShading=true;
+    child.receiveShadow=true;
+    child.castShadow=key!=='pavilion';
+
   }
+  for(const [key,g] of groups) {
+    if(key==='core'||key==='rocks'){
+      g.updateMatrixWorld(true);
+      for(const obj of g.children) {
+        if(!obj.name.includes('连续地表'))continue;
+        const geo=obj.geometry, p=geo.attributes.position, world=new THREE.Vector3();
+        const arr=new Float32Array(p.count*3);
+        for(let i=0;i<p.count;i++)world.fromBufferAttribute(p,i).applyMatrix4(obj.matrixWorld).toArray(arr,i*3);
+        geo.setAttribute('position',new THREE.BufferAttribute(arr,3));
+        obj.position.setScalar(0);obj.scale.setScalar(1);obj.quaternion.identity();obj.updateMatrixWorld(true);
+        geo.computeBoundingSphere();
+      }
+      dressCourt(key,g);
+      g.traverse(o=>{if(o.isMesh)o.receiveShadow=true});
+    }
+  }
+  if(groups.has('desk'))setDesk(groups.get('desk'),brushSpot);
+  finishEntry(groups,maps,gardenLight);
+  if(groups.has('plants'))plantPond(groups.get('plants'),null,true);
+  if(!pond || !groups.has('core'))throw new Error('Entry model incomplete');
+  water=createWater(pond,mobile);
+  if(!water)throw new Error('No pond');
+  scene.add(water);setWaterHorizon(water,horizon);
+  for(const [key,g] of groups){
+    lightweight.set(key,g);
+    g.name='初景 · '+key;
+    scene.add(g);g.updateMatrixWorld(true);
+  }
+  renderer.shadowMap.needsUpdate=true;
+  models.release(['entry.glb']);
+  previewReady=true;
+  plan?.progress(.9);
+}
+function releasePreview(key){
+  const old=lightweight.get(key);
+  if(!old)return;
+  old.removeFromParent();lightweight.delete(key);
+  const geometries=new Set(),materials=new Set();
+  old.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material)}});
+  old.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
+  for(const g of geometries)g.dispose();
+  const textures=new Set();
+  for(const m of materials){
+    if(m.map)textures.add(m.map);
+    m.dispose();
+  }
+  for(const g of lightweight.values())g.traverse(o=>textures.delete(o.material?.map));
+  for(const map of textures)map.dispose();
+  // install() invalidates the combined scene once, including the outgoing preview.
+}
+// Only one section may change the visible scene per transition. Capture the
+// current frame after all render passes, before swapping the prepared meshes.
+let pendingSwap, lastSwap=-1000;
+async function swap(){
+  while(pendingSwap || performance.now()-lastSwap<470)await pause(55);
+  return new Promise(resolve=>{pendingSwap=resolve});
+}
+function startSwap(){
+  if(!pendingSwap || !ui.welcome.hidden || moving())return;
+  if(!reducedMotion)display?.dissolve();
+  const resolve=pendingSwap;
+  pendingSwap=null;
+  lastSwap=performance.now();
+  resolve();
+}
+async function warm(root){
+  const maps=new Set();
+  function add(v){
+    if(v?.isTexture&&v.image&&!v.isRenderTargetTexture)maps.add(v);
+  }
+  root.traverse(o=>{
+    if(!o.isMesh)return;
+    for(const m of [].concat(o.material)){
+      for(const v of Object.values(m))add(v);
+      if(m.uniforms)for(const u of Object.values(m.uniforms))add(u.value);
+    }
+  });
+  await quietFrame();
+  let start=performance.now();
+  for(const map of maps){
+    renderer.initTexture(map);
+    if(performance.now()-start>3 || map.image.width>=2048){
+      await quietFrame();start=performance.now();
+    }
+  }
+  await quietFrame();
+  // Compile for the same linear render target as the main display pass.
+  const scratch=new THREE.WebGLRenderTarget(2,2,{type:display?THREE.HalfFloatType:THREE.UnsignedByteType});
+  const stage=new THREE.Scene();
+  stage.environment=scene.environment;
+  stage.fog=scene.fog;
+  stage.matrixWorldAutoUpdate=false;
+  scene.traverseVisible(o=>{if(o.isLight)stage.children.push(o)});
+  const lights=stage.children.length;
+  const meshes=[];
+  root.updateMatrixWorld(true);
+  root.traverseVisible(o=>{if(o.isMesh)meshes.push(o)});
+  const renderIntoScratch=fn=>{
+    const target=renderer.getRenderTarget(),dirty=renderer.shadowMap.needsUpdate;
+    try{
+      renderer.shadowMap.needsUpdate=false;
+      renderer.setRenderTarget(scratch);
+      return fn();
+    }finally{
+      renderer.setRenderTarget(target);
+      renderer.shadowMap.needsUpdate=dirty;
+    }
+  };
+  try{
+    // Three keys lighting programs on the number of point/spot lights.
+    // Warm the other variant in small batches, with detached light stand-ins.
+    // Never toggle the visible garden while compiling or inherit its shadow pass.
+    if(quality.lights && renderer.compileAsync && !root.isScene){
+      const alternate=new THREE.Scene();
+      alternate.matrixWorldAutoUpdate=false;
+      alternate.fog=scene.fog;
+      alternate.environment=scene.environment;
+      const bulbs=new Set(nightLamps.map(n=>n.lamp));
+      for(const light of stage.children)if(!bulbs.has(light))alternate.children.push(light);
+      if(!lanternLevel)for(const lamp of bulbs){
+        const standby=lamp.clone();
+        standby.visible=true;
+        alternate.add(standby);
+      }
+      const base=alternate.children.length,seen=new Set(),examples=[];
+      for(const o of meshes){
+        const m=o.material;
+        if(!m?.isMeshStandardMaterial)continue;
+        const sig=m.id+'/'+!!o.isInstancedMesh+'/'+!!o.geometry.attributes.color;
+        if(seen.has(sig))continue;
+        seen.add(sig);
+        examples.push(o);
+      }
+      for(let i=0;i<examples.length;i+=8){
+        await quietFrame();
+        alternate.children.length=base;
+        alternate.children.push(...examples.slice(i,i+8));
+        await renderIntoScratch(()=>renderer.compileAsync(alternate,camera));
+        await quietFrame();
+        renderIntoScratch(()=>renderer.render(alternate,camera));
+      }
+      alternate.children.length=0;
+    }
+    if(renderer.compileAsync)await renderIntoScratch(()=>renderer.compileAsync(root,camera,scene));
+    // Submit small groups so first use does not allocate every vertex buffer in a single frame.
+    for(let i=0;i<meshes.length;){
+      await quietFrame();
+      let vertices=0;
+      stage.children.length=lights;
+      do{
+        const mesh=meshes[i++];
+        vertices+=mesh.geometry.attributes.position.count;
+        stage.children.push(mesh);
+      }while(i<meshes.length && vertices<175000 && stage.children.length-lights<85);
+      renderIntoScratch(()=>renderer.render(stage,camera));
+    }
+  }catch(error){console.warn('Deferred GPU preparation',error)}
+  finally{stage.children.length=0;scratch.dispose()}
+}
+async function upgradeHorizon(){
+  const stage=new THREE.Scene();
+  const full=await loadHorizon(stage,renderer,mobile,false,scene.environment,horizon?.horizon.value);
+  if(!full)throw Error('Panorama unavailable');
+  if(!params.has('original'))await prepareSky(renderer,full.horizon.value,quietFrame);
+  await warm(stage);
+  await swap();
+  const old=scene.getObjectByName('苏州荷塘 · 四时环景');
+  if(old){old.removeFromParent();old.geometry.dispose();old.material.dispose()}
+  if(!scene.environment)scene.environment=stage.environment;
+  scene.environmentRotation.copy(stage.environmentRotation);
+  scene.background=null;scene.add(...stage.children);
+  if(horizon?.horizon.value!==full.horizon.value)horizon?.horizon.value.dispose();
+  horizon?.gardenField.value.dispose();
+  // A panorama swap does not change the lighting or the submerged scene.
+  // Transfer live uniforms without ending an ongoing weather transition.
+  if(horizon && quality.pool){
+    for(const key of ['horizonStrength','horizonPhase','horizonAir','horizonTime',
+      'windClock','gardenFlow','horizonWeather','horizonWind','horizonSun','horizonTint']){
+      const value=horizon[key].value;
+      if(value?.isVector3||value?.isVector4||value?.isColor)full[key].value.copy(value);
+      else full[key].value=value;
+    }
+    horizon=full;
+    setWaterHorizon(water,horizon);
+    if(water)water.forceUpdate=true;
+  }else{
+    horizon=full;
+    setWaterHorizon(water,horizon);
+    applyClimate(0);
+  }
+  completed.add('sky');
 }
 
+const inFlight=new Map(),failed=new Set();
+let nextCheck=0,settled=false;
+function startSection(key){
+  if(inFlight.has(key))return inFlight.get(key);
+  failed.delete(key);
+  performance.mark('start-'+key);
+  const job=(key==='sky'?upgradeHorizon():loadPack(key)).then(()=>{
+    performance.mark('ready-'+key);
+    if(key==='desk'&&seated&&ui.notice.textContent==='正在铺纸理弦…')showNotice('案上已备好笔墨与琴');
+    return true;
+  }).catch(error=>{
+    failed.add(key);
+    console.warn('Retaining preview',key,error);
+    if(key==='desk' && seated)showNotice('案上细节暂未备齐，点器物可重试');
+    return false;
+  }).finally(()=>{
+    inFlight.delete(key);
+    nextCheck=performance.now()+400;
+  });
+  inFlight.set(key,job);
+  return job;
+}
+function schedule(now){
+  if(now<nextCheck || !streaming || params.has('hold') || !navigator.onLine)return;
+  nextCheck=now+260;
+  const dark=climateAt(period,weather).lamp>.05;
+  const wanted=priority({...position,heading,pitch,seated,watching:!!viewing,dark});
+  const next=wanted.find(k=>!completed.has(k)&&!failed.has(k));
+  if(!next && !settled && !inFlight.size){
+    settled=true;
+    performance.mark(failed.size?'settled':'upgraded');
+  }
+  if(!next||inFlight.has(next))return;
+  // Keep a second lane for explicit changes of viewpoint or time of day.
+  const urgent=next==='desk'||(next==='lamps'&&dark)||(next==='background'&&wanted[0]==='background');
+  if(!inFlight.size || (urgent && inFlight.size<2))void startSection(next);
+}
+function improve(){
+  streaming=true;
+  performance.mark('can-walk');
+  nextCheck=performance.now()+680;
+}
+window.addEventListener('online',()=>{
+  failed.clear();settled=false;nextCheck=0;
+});
 function loadPack(key, progress) {
   if (requests.has(key)) return requests.get(key);
   loadStartedAt.set(key, performance.now());
@@ -211,18 +475,29 @@ function loadPack(key, progress) {
     track(path, 1);
     return model;
   }));
+  const details=quality.detail?loadDetail(key):null;
   const gateIndices = key === 'borders' || key === 'background' ? loadGateIndices() : null;
   const lotus = key === 'plants' ? loadLotusIndices() : null;
-  const promise = Promise.all([Promise.all(pending), finishReady, gateIndices, lotus, gardenLight.ready]).then(async ([parts,,,lods]) => {
+  const promise = Promise.all([Promise.all(pending), finishReady, gateIndices, lotus, gardenLight.ready,details]).then(async ([parts,,,lods,,records]) => {
+    linkDetail(records,parts,paths,key);
+    if(previewReady)await quietFrame();
     const root = new THREE.Group();
     for (const { scene: model } of parts) root.add(model);
     root.updateMatrixWorld(true);
     await finishSurface.prepare(key, root);
+    if(previewReady)await quietFrame();
     if (key === 'plants') plantPond(root,lods);
     if (key === 'lamps') arrangeLanterns(root);
     dressCourt(key, root);
     dressGate(key, root);
-    install(key, root);
+    if (previewReady && key==='core') {
+      // Keep a single water reflector. Each remaining preview is managed independently.
+      root.traverse(o => { if (o.userData.group?.startsWith('Proxy') || o.userData.group === 'PondSurface') o.visible=false; });
+    }
+    if (previewReady) await quietFrame();
+    await install(key, root);
+    releasePreview(key);
+    models.release(paths);
     completed.add(key);
     return root;
   }).catch(error => {
@@ -233,12 +508,14 @@ function loadPack(key, progress) {
   return promise;
 }
 
-function install(key, root) {
+async function install(key, root) {
   let pond;
   const seen = new Set();
-  scene.add(root);
+  let shadowChange=false;
+  if(key==='plants')pondMotion.attach(root);
+
   root.updateMatrixWorld(true);
-  if (key === 'plants') pondMotion.attach(root);
+
   root.traverse(node => {
     const { group, interact } = node.userData;
     if (group?.startsWith('Proxy')) {
@@ -276,6 +553,9 @@ function install(key, root) {
       }
     }
   });
+  const casts=o=>{if(o.isMesh&&o.castShadow)shadowChange=true};
+  root.traverseVisible(casts);
+  lightweight.get(key)?.traverseVisible(casts);
   if (key === 'desk') {
     // Turn the complete stack around its footprint so the orchid faces the seat.
     // Both meshes share a parent. Preserve the baked contact shadow and page offsets.
@@ -296,7 +576,7 @@ function install(key, root) {
     qin.attach(objects);
     writing=createWriting({root,renderer,ui,qin,reducedMotion,objects,act});
   }
-  if (pond) {
+  if (pond && !water) {
     water = createWater(pond, mobile);
     if (water) {
       scene.add(water);
@@ -313,11 +593,18 @@ function install(key, root) {
     }
   }
 
+  if(previewReady){
+    await warm(root);
+    await swap();
+  }
+  scene.add(root);
   registerSight(root, key);
-  renderer.shadowMap.needsUpdate = true;
-  if (water) {
-    water.forceUpdate = true;
-    water.invalidateBed();
+  if(!quality.pool||shadowChange)renderer.shadowMap.needsUpdate=true;
+  if(water){
+    water.forceUpdate=true;
+    // Only the surface of the water sees the silk and the writing tools.
+    // The bottom pass is a submerged orthographic capture.
+    if(!quality.pool||!['pavilion','desk'].includes(key))water.invalidateBed();
   }
 }
 
@@ -379,34 +666,55 @@ async function enter(mode) {
   ui.entryActions.hidden = true;
   const requested=params.get('view');
   const east=mode==='walk'&&(!requested||['entry','walk'].includes(requested));
-  const plan=ui.welcome.classList.contains('building')||!completed.has('core')?showPlan(ui,reducedMotion,east):null;
+  const plan=ui.welcome.classList.contains('building')||(!previewReady&&!completed.has('core'))?showPlan(ui,reducedMotion,east):null;
   if(!plan)ui.status.textContent='正在入园…';
   try {
     await setup();
-    plan?.progress(.02);
-    const packs=['borders','rocksNear','plants','pavilion','core'];
     const threshold=mode==='walk'&&requested==='threshold';
-    if(mode==='seat'||requested==='candle'||params.get('sheet')==='qin')packs.push('desk');
-    if(threshold||['window','gate'].includes(requested))packs.push('background');
-    // The walk loop streams distant stones and unlit lamps after entry.
-    if(threshold||['hosta','azalea','myrtle'].includes(requested))packs.push('rocks');
-    if(threshold||requested==='corridor'||(east&&climateAt(period,weather).lamp>.05))packs.push('lamps');
-    // Weight sections by file count. Reserve the last part for decoding,
-    // material preparation, horizon and the first real render.
-    const units=packs.reduce((n,key)=>n+filenames[key].length,0);
-    const progress=new Map();
-    const report=(key,fraction)=>{
-      if(!plan)return;
-      progress.set(key,filenames[key].length*fraction);
-      plan.progress(.02+.88*[...progress.values()].reduce((a,b)=>a+b,0)/units);
-    };
-    await Promise.all([photoTexture,...packs.map(async key=>{
-      await loadPack(key,p=>report(key,p*.0066));
-      report(key,1);
-    })]);
+    plan?.progress(.02);
+    if (quick && !previewReady && !completed.has('core')) {
+      try { await loadPreview(plan); }
+      catch (error) {
+        console.warn('Loading original scene instead', error);
+        await photoTexture;
+        const prior=horizon;
+        const oldSky=scene.getObjectByName('苏州荷塘 · 四时环景');
+        const full=await loadHorizon(scene,renderer,mobile,false,scene.environment,prior?.horizon.value);
+        if(full){
+          oldSky?.removeFromParent();
+          oldSky?.geometry.dispose();oldSky?.material.dispose();
+          if(prior?.horizon.value!==full.horizon.value)prior?.horizon.value.dispose();
+          prior?.gardenField.value.dispose();
+          horizon=full;
+          setWaterHorizon(water,horizon);
+        }
+      }
+    }
+    if (!previewReady) {
+      const packs=['borders','rocksNear','plants','pavilion','core'];
+
+      if(mode==='seat'||requested==='candle'||params.get('sheet')==='qin')packs.push('desk');
+      if(threshold||['window','gate'].includes(requested))packs.push('background');
+      // The walk loop streams distant stones and unlit lamps after entry.
+      if(threshold||['hosta','azalea','myrtle'].includes(requested))packs.push('rocks');
+      if(threshold||requested==='corridor'||(east&&climateAt(period,weather).lamp>.05))packs.push('lamps');
+      // Weight sections by file count. Reserve the last part for decoding,
+      // material preparation, horizon and the first real render.
+      const units=packs.reduce((n,key)=>n+filenames[key].length,0);
+      const progress=new Map();
+      const report=(key,fraction)=>{
+        if(!plan)return;
+        progress.set(key,filenames[key].length*fraction);
+        plan.progress(.02+.88*[...progress.values()].reduce((a,b)=>a+b,0)/units);
+      };
+      await Promise.all([photoTexture,...packs.map(async key=>{
+        await loadPack(key,p=>report(key,p*.0066));
+        report(key,1);
+      })]);
+    }
     await plan?.prepare();
     applyClimate(0);
-    if (climateAt(period, weather).lamp > .05) loadQuietly('lamps');
+    if (!previewReady && climateAt(period, weather).lamp > .05) loadQuietly('lamps');
     const startView = { window: 'windowView', gate: 'gateView' }[params.get('view')];
     if (['hosta', 'azalea', 'myrtle'].includes(params.get('view'))) {
       resetWalk();
@@ -499,6 +807,7 @@ async function enter(mode) {
     }else ui.welcome.hidden = true;
     ensureRenderLoop();
     ui.hud.hidden = false;
+    if (previewReady && !streaming) void improve();
     if (document.body.classList.contains('classic')) showNotice(mode === 'seat' ? '拖动视野，看看池面' : mobile ? '左下角移动，拖动视野环顾' : 'WASD 移动，拖动视野环顾', 3600);
   } catch (error) {
     console.error(error);
@@ -570,6 +879,11 @@ function resetWalk() {
 }
 
 function sitNow() {
+  lastInput=performance.now();
+  if(previewReady && !completed.has('desk') && !params.has('hold')){
+    if(active)showNotice('正在铺纸理弦…',4200);
+    if(streaming)void startSection('desk');
+  }
   leaveView();
   candleView = false;
   seated = true;
@@ -585,6 +899,7 @@ function sitNow() {
 async function toggleSeat() {
   if (changing) return;
   if (seated) {
+    deskIntent++;lastInput=performance.now();
     seated = false;
     position = { ...stand };
     height = groundHeight(position) + 1.63;
@@ -595,6 +910,7 @@ async function toggleSeat() {
     showNotice('已起身');
     return;
   }
+  if(previewReady){sitNow();return}
   changing = true;
   ui.seat.disabled = true;
   keys.clear();
@@ -622,7 +938,7 @@ function applyClimate(duration = 1350) {
     button.setAttribute('aria-pressed', String(button.dataset.weather === weather));
   }
   syncClimate(period);
-  if (preset.lamp > .05 && active) loadQuietly('lamps');
+  if (!previewReady && preset.lamp > .05 && active) loadQuietly('lamps');
   audio.changeWeather(weather);
   const blend = {
     sky: skyLight.color.clone(), floor: skyLight.groundColor.clone(), color: sunLight.color.clone(),
@@ -687,7 +1003,10 @@ function paintClimate(now) {
       lastReflection = now;
     }
   }
-  lanternLevel = lerp(blend.lamp, preset.lamp);
+  lanternLevel = t===1 ? preset.lamp : lerp(blend.lamp,preset.lamp);
+  // A zero-intensity point or spot light still contributes a shader loop.
+  // Keep the fixtures, emissive material, candle and all nonzero lights.
+  for(const {lamp} of nightLamps)lamp.visible=!quality.lights||lanternLevel!==0;
   finishSurface.dusk.value = lanternLevel;
   windLevel = lerp(blend.wind, preset.wind);
   const drops = lerp(blend.rainEffect, preset.air[2]);
@@ -741,6 +1060,7 @@ function frame(now) {
     const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
     const right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
     if (forward || right) {
+      lastInput=performance.now();
       leaveView();
       candleView = false;
       const distance = 1.72 * dt / Math.hypot(forward, right);
@@ -761,10 +1081,13 @@ function frame(now) {
   }
 
   followView(now, dt);
-  if (position.north > -3.1 || now > nextBackgroundLoad + 2300) loadQuietly('rocks');
-  if (position.north > -.8 || (completed.has('pavilion') && now > nextBackgroundLoad + 2800)) loadQuietly('lamps');
-  if (position.north > -.55 && position.x < 5.55) loadQuietly('desk');
-  if (position.x < 0 || position.north > 1.35 || (now > nextBackgroundLoad + 2400 && completed.has('pavilion'))) loadQuietly('background');
+  if(previewReady)schedule(now);
+  else{
+    if(position.north>-3.1 || now>nextBackgroundLoad+2300)loadQuietly('rocks');
+    if(position.north>-.8 || (completed.has('pavilion') && now>nextBackgroundLoad+2800))loadQuietly('lamps');
+    if(position.north>-.55 && position.x<5.55)loadQuietly('desk');
+    if(position.x<0 || position.north>1.35 || (now>nextBackgroundLoad+2400 && completed.has('pavilion')))loadQuietly('background');
+  }
   if (periodControl.value === 'auto') {
     cycleElapsed += elapsed;
     if (cycleElapsed >= 30) {
@@ -809,7 +1132,8 @@ function frame(now) {
   const skyBase=skyLight.intensity;
   skyLight.intensity=skyBase+flash*1.72;
   updateHotspots();
-  if (display) display.render(scene, camera, lanternLevel);
+  startSwap();
+  if (display) display.render(scene, camera, lanternLevel,moving());
   else renderer.render(scene, camera);
   skyLight.intensity=skyBase;
   if(camera.fov!==baseFov){camera.fov=baseFov;camera.updateProjectionMatrix();}
@@ -818,7 +1142,7 @@ function frame(now) {
 
 function updateHotspots() {
   const blocked = writing?.active || qin.active || ui.panel.open || ui.hud.classList.contains('choose') || ui.hud.classList.contains('clean');
-  const allow = !blocked && completed.has('desk') && (seated || groundHeight(position) > .30);
+  const allow = !blocked && (completed.has('desk') || previewReady && seated) && (seated || groundHeight(position) > .30);
   const locked = document.pointerLockElement === renderer.domElement;
   const hideAim = !locked || !!ui.panel.open;
   if (ui.aim.hidden !== hideAim) ui.aim.hidden = hideAim;
@@ -832,7 +1156,7 @@ function updateHotspots() {
     viewVector.subVectors(anchor, camera.position);
     const allowed = gardenViews[tag]
       ? !seated && !blocked && nearView(tag, position)
-      : allow && (tag !== 'chair' || !seated);
+      : allow && (tag !== 'chair' || !seated) && (tag!=='candle' || completed.has('desk'));
     let visible = !viewing && allowed && viewVector.lengthSq() < 8.6 && viewVector.dot(direction) > .20;
     let distance;
     if (visible) {
@@ -883,6 +1207,7 @@ function registerLook(canvas) {
   });
   const lookBy = (dx, dy) => {
     if (approach) return;
+    lastInput=performance.now();
     heading -= dx * .0034;
     pitch = THREE.MathUtils.clamp(pitch - dy * .0032, -1.22, 1.16);
   };
@@ -964,6 +1289,13 @@ function openPanel(tag) {
 }
 
 async function act(tag) {
+  const intent=++deskIntent;
+  if(previewReady && !completed.has('desk') && ['brush','candle','qin'].includes(tag)){
+    if(params.has('hold'))return showNotice('静览模式仅展示初景');
+    showNotice('正在铺纸理弦…',4500);
+    const ok=await startSection('desk');
+    if(!ok || intent!==deskIntent || !active || !seated || ui.panel.open)return;
+  }
   if (gardenViews[tag]) return startWatching(tag);
   if (tag === 'candle') {
     if (completed.has('desk')) showNotice(candle.toggle() ? '烛已点亮' : '烛已吹熄', 1250);
@@ -1054,6 +1386,7 @@ $('#help').addEventListener('click', () => openPanel('help'));
 $('#welcome-profile').addEventListener('click', () => openPanel('profile'));
 $('#return-home').addEventListener('click', () => {
   if (document.pointerLockElement) document.exitPointerLock();
+  deskIntent++;
   active = false;
   cancelAnimationFrame(frameRequest);
   frameRequest = 0;
