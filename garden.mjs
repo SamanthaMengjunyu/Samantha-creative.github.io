@@ -1,5 +1,5 @@
 import { createWriting } from './writing/desk.mjs';
-import { showPlan } from './garden-intro.mjs';
+import { showPlan } from './garden-intro.mjs?pages=1';
 import { brushSpot } from './writing/holder.mjs';
 import { createQin } from './qin/player.mjs?desk=6';
 import { openBook } from './paper/reader.mjs?pen=1';
@@ -171,15 +171,45 @@ function resize() {
   if (active && !ui.welcome.hidden) ensureRenderLoop();
 }
 
+// Leave bandwidth for the intro, textures and interactive controls.
+const modelQueue = [];
+let modelSlots = mobile ? 2 : 4;
+async function loadModel(path, onProgress) {
+  if (modelSlots) modelSlots--;
+  else await new Promise(resolve => modelQueue.push(resolve));
+  try {
+    for (let attempt=0; ; attempt++) {
+      try {
+        return await loader.loadAsync('./assets/' + path, onProgress);
+      } catch (error) {
+        const status = error.response?.status;
+        if (attempt || (status && status < 500 && status !== 408 && status !== 429)) throw error;
+        await new Promise(resolve => setTimeout(resolve, 800));
+      }
+    }
+  } finally {
+    if (modelQueue.length) modelQueue.shift()();
+    else modelSlots++;
+  }
+}
+
 function loadPack(key, progress) {
   if (requests.has(key)) return requests.get(key);
   loadStartedAt.set(key, performance.now());
   const partProgress = new Map();
   const paths = filenames[key];
-  const pending = paths.map(path => loader.loadAsync('./assets/' + path, event => {
-    if (!progress || !event.total) return;
-    partProgress.set(path, event.loaded / event.total);
+  function track(path, fraction) {
+    if (!progress) return;
+    partProgress.set(path, Math.max(partProgress.get(path) || 0, fraction));
     progress(Math.round([...partProgress.values()].reduce((sum, value) => sum + value, 0) * 100 / paths.length));
+  }
+  const pending = paths.map(path => loadModel(path, event => {
+    // Without Content-Length use a conservative estimate until parsing finishes.
+    track(path, event.total ? Math.min(1, event.loaded / event.total)
+                            : Math.min(.95, event.loaded / (24 * 1024 * 1024)));
+  }).then(model => {
+    track(path, 1);
+    return model;
   }));
   const gateIndices = key === 'borders' || key === 'background' ? loadGateIndices() : null;
   const lotus = key === 'plants' ? loadLotusIndices() : null;
@@ -353,13 +383,14 @@ async function enter(mode) {
   if(!plan)ui.status.textContent='正在入园…';
   try {
     await setup();
+    plan?.progress(.02);
     const packs=['borders','rocksNear','plants','pavilion','core'];
     const threshold=mode==='walk'&&requested==='threshold';
-    const walk=east||threshold;
     if(mode==='seat'||requested==='candle'||params.get('sheet')==='qin')packs.push('desk');
     if(threshold||['window','gate'].includes(requested))packs.push('background');
-    if(walk||['hosta','azalea','myrtle'].includes(requested))packs.push('rocks');
-    if(walk||requested==='corridor')packs.push('lamps');
+    // The walk loop streams distant stones and unlit lamps after entry.
+    if(threshold||['hosta','azalea','myrtle'].includes(requested))packs.push('rocks');
+    if(threshold||requested==='corridor'||(east&&climateAt(period,weather).lamp>.05))packs.push('lamps');
     // Weight sections by file count. Reserve the last part for decoding,
     // material preparation, horizon and the first real render.
     const units=packs.reduce((n,key)=>n+filenames[key].length,0);
@@ -367,7 +398,7 @@ async function enter(mode) {
     const report=(key,fraction)=>{
       if(!plan)return;
       progress.set(key,filenames[key].length*fraction);
-      plan.progress(.9*[...progress.values()].reduce((a,b)=>a+b,0)/units);
+      plan.progress(.02+.88*[...progress.values()].reduce((a,b)=>a+b,0)/units);
     };
     await Promise.all([photoTexture,...packs.map(async key=>{
       await loadPack(key,p=>report(key,p*.0066));
