@@ -1,14 +1,15 @@
 import versions from './model-versions.mjs';
 
-export function priority({x,north,heading,pitch,seated,watching,dark}){
+export function priority({x,north,heading,pitch,watching,dark}){
   const facing=(u,v)=>((u-x)*Math.sin(heading)+(v-north)*Math.cos(heading))/Math.max(.01,Math.hypot(u-x,v-north));
   const windows=watching || (x<-.5 && north>-.9 && (facing(-5.29,1.4)>.84 || facing(-3.52,4.3)>.84));
-  const byDesk=Math.hypot(x+.74,north-1.9)<3.1;
   const pond=facing(.15,-2.9)>.97 || (pitch<-.18 && north<.5);
   const order=[
-    seated && 'desk',dark && 'lamps',windows && 'background',windows && 'borders',
-    byDesk && 'desk',pond && 'plants',pond && 'rocksNear',
-    'pavilion','plants','rocksNear','borders','core','sky','rocks','background','lamps'
+    // Establish the playable desk, silk and pavilion structure before scenery.
+    'desk','pavilion',dark && 'lamps','core',
+    windows && 'background',windows && 'borders',
+    pond && 'plants',pond && 'rocksNear',
+    'plants','borders','rocksNear','lamps','sky','rocks','background'
   ];
   return [...new Set(order.filter(Boolean))];
 }
