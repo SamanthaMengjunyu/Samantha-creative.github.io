@@ -139,3 +139,10 @@ html:has(dialog[open]){overflow:hidden}
 }
 @media(max-height:760px) and (min-width:761px){article>figure,.illustrations{position:static}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+
+#pet{image-rendering:pixelated}
+#cat details{margin-top:24px;font-size:.92em}
+#cat summary{cursor:pointer;color:var(--cinnabar);font-weight:600}
+#cat details[open] summary{margin-bottom:12px}
+#cat .playback button{flex:none}
+@media(max-width:360px){#cat .playback{font-size:12px;letter-spacing:0}}
