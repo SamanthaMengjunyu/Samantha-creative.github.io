@@ -1,3 +1,4 @@
+import modelVersions from './model-versions.mjs';
 import {loadDetail,linkDetail} from './detail.mjs';
 import {prepareSky} from './sky-upload.mjs';
 import {modelPool,priority} from './streaming.mjs';
@@ -414,6 +415,61 @@ async function upgradeHorizon(){
 
 const inFlight=new Map(),failed=new Set();
 let nextCheck=0,settled=false;
+
+// Reserve the last part of each section for decoding, materials and the scene swap.
+// The desk is optional. Its own notice is shown only when the visitor approaches it.
+function gardenMeter(){
+  const box=$('#garden-progress');
+  if(!box || params.has('hold') || !quick)return null;
+  const arc=$('#garden-arc'),label=$('#garden-detail-label'),retry=$('#garden-retry');
+  const sections=Object.keys(filenames).filter(name=>name!=='desk');
+  const sizes=new Map(sections.flatMap(name=>filenames[name]).map(path=>
+    [path,modelVersions[path.split('?')[0]][1]]));
+  const total=[...sizes.values()].reduce((sum,bytes)=>sum+bytes,0);
+  const installed=[...sections,'sky'];
+  const fractions=new Map();
+  let received=0,previous=-1,finished=false;
+  function render(){
+    if(!streaming||finished)return;
+    const count=installed.filter(key=>completed.has(key)).length;
+    const done=count===installed.length;
+    const offline=!navigator.onLine;
+    const blocked=installed.some(key=>failed.has(key));
+    const state=done?'done':offline?'offline':blocked?'failed':'loading';
+    const progress=done?100:Math.min(99,Math.floor(85*received/total+15*count/installed.length));
+    if(progress!==previous){
+      arc.setAttribute('stroke-dashoffset',100-progress);
+      previous=progress;
+    }
+    if(box.dataset.state===state)return;
+    box.hidden=false;
+    box.dataset.state=state;
+    retry.hidden=state!=='failed';
+    label.textContent={loading:'正在细绘庭院…',done:'庭院细景已成',offline:'等待网络恢复',failed:'细景未齐'}[state];
+    if(done){
+      finished=true;
+      setTimeout(()=>{
+        box.dataset.state='fading';
+        setTimeout(()=>{box.hidden=true},reducedMotion?0:700);
+      },2600);
+    }
+  }
+  function track(path,fraction){
+    if(finished||!sizes.has(path))return;
+    const prior=fractions.get(path)||0;
+    if(fraction<=prior)return;
+    received+=sizes.get(path)*(fraction-prior);
+    fractions.set(path,fraction);
+  }
+  retry.addEventListener('click',()=>{
+    for(const key of installed)failed.delete(key);
+    settled=false;nextCheck=0;
+    render();
+  });
+  window.addEventListener('offline',render);
+  return {render,track};
+}
+const meter=gardenMeter();
 function startSection(key){
   if(inFlight.has(key))return inFlight.get(key);
   failed.delete(key);
@@ -429,14 +485,17 @@ function startSection(key){
     return false;
   }).finally(()=>{
     inFlight.delete(key);
+    meter?.render();
     nextCheck=performance.now()+400;
   });
   inFlight.set(key,job);
   return job;
 }
 function schedule(now){
-  if(now<nextCheck || !streaming || params.has('hold') || !navigator.onLine)return;
+  if(now<nextCheck || !streaming || params.has('hold'))return;
   nextCheck=now+260;
+  meter?.render();
+  if(!navigator.onLine)return;
   const dark=climateAt(period,weather).lamp>.05;
   const wanted=priority({...position,heading,pitch,seated,watching:!!viewing,dark});
   const next=wanted.find(k=>!completed.has(k)&&!failed.has(k));
@@ -451,11 +510,13 @@ function schedule(now){
 }
 function improve(){
   streaming=true;
+  meter?.render();
   performance.mark('can-walk');
   nextCheck=performance.now()+680;
 }
 window.addEventListener('online',()=>{
   failed.clear();settled=false;nextCheck=0;
+  meter?.render();
 });
 function loadPack(key, progress) {
   if (requests.has(key)) return requests.get(key);
@@ -463,6 +524,7 @@ function loadPack(key, progress) {
   const partProgress = new Map();
   const paths = filenames[key];
   function track(path, fraction) {
+    if(previewReady)meter?.track(path,fraction);
     if (!progress) return;
     partProgress.set(path, Math.max(partProgress.get(path) || 0, fraction));
     progress(Math.round([...partProgress.values()].reduce((sum, value) => sum + value, 0) * 100 / paths.length));
