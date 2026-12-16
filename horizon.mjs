@@ -303,7 +303,7 @@ async function loadField(file, width, height, layers = false) {
   return map;
 }
 
-export async function loadHorizon(scene, renderer, mobile) {
+export async function loadHorizon(scene, renderer, mobile, quick = false, environment=null, previous=null) {
   const loader = new THREE.TextureLoader();
   const limit = renderer.capabilities.maxTextureSize;
   const choice = new URLSearchParams(location.search).get('horizon');
@@ -312,9 +312,23 @@ export async function loadHorizon(scene, renderer, mobile) {
   async function landscape() {
     if (choice === 'original') return null;
     for (const width of [8192, 4096]) {
-      if (width > limit || (width === 8192 && (choice === '4k' || (mobile && choice !== '8k')))) continue;
+      if (width > limit || (quick && width>4096) || (width === 8192 && (choice === '4k' || (mobile && choice !== '8k')))) continue;
+      if(previous?.image?.width===width && previous.image.height===width/2)return previous;
       try {
-        const map = await loader.loadAsync(root + 'garden-sunny-' + (width / 1024) + 'k.jpg');
+        const url=root+'garden-sunny-'+(width/1024)+'k.jpg';
+        let map;
+        if(width===8192 && previous && typeof createImageBitmap==='function'){
+          // Decode and orient the full panorama before the render thread needs it.
+          const response=await fetch(url);
+          if(!response.ok)throw Error('Panorama '+response.status);
+          const blob=await response.blob();
+          try{
+            const pixels=await createImageBitmap(blob,{imageOrientation:'flipY',colorSpaceConversion:'none'});
+            map=new THREE.Texture(pixels);
+            map.flipY=false;
+            map.needsUpdate=true;
+          }catch{map=await loader.loadAsync(url)}
+        }else map=await loader.loadAsync(url);
         if (map.image.width !== width || map.image.height !== width / 2) {
           map.dispose();
           throw new Error('Unexpected panorama dimensions');
@@ -332,23 +346,28 @@ export async function loadHorizon(scene, renderer, mobile) {
   // Keep lighting on the original map. Building a second 8K environment cube
   // would use extra GPU memory and filter the visible trees a second time.
   const [light, photo, field, layers, gate] = await Promise.all([
-    loader.loadAsync(root + 'garden-horizon.png').catch(error => {
+    environment || loader.loadAsync(root + 'garden-horizon.png').catch(error => {
       console.warn('Original environment unavailable', error);
       return null;
     }),
     landscape(),
-    loadField('garden-field.bin',2048,1024).catch(error => {
+    (quick ? Promise.resolve(null) : loadField('garden-field.bin',2048,1024)).catch(error => {
       console.warn('Using flat garden controls', error);
       const flat = new THREE.DataTexture(new Uint8Array([127,127,0,0]),1,1);
       flat.needsUpdate = true;
       return flat;
     }),
-    choice === 'original' ? null : loadField('willow-layers.bin',4096,1280,true).catch(error => {
+    quick || choice === 'original' ? null : loadField('willow-layers.bin',4096,1280,true).catch(error => {
       console.warn('Using still willows', error);
       return null;
     }),
-    gateTextures(loader, root),
+    quick ? null : gateTextures(loader, root),
   ]);
+  let fieldMap = field;
+  if (quick) {
+    fieldMap = new THREE.DataTexture(new Uint8Array([127,127,0,0]),1,1);
+    fieldMap.needsUpdate = true;
+  }
   if (light) {
     light.colorSpace = THREE.SRGBColorSpace;
     light.mapping = THREE.EquirectangularReflectionMapping;
@@ -369,7 +388,7 @@ export async function loadHorizon(scene, renderer, mobile) {
     horizonWind: { value: 0 },
     horizonSun: { value: new THREE.Vector3() },
     horizonTint: { value: new THREE.Color() },
-    gardenField: { value: field },
+    gardenField: { value: fieldMap },
     willowLayersMap: { value: photo ? layers : null },
   };
   if (!photo) {
