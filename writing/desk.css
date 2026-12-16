@@ -127,3 +127,25 @@
 #writing.quiet .desk-objects,#writing.panning .desk-objects{opacity:0}
 #writing.quiet .desk-objects button,#writing.panning .desk-objects button{pointer-events:none}
 .classic #writing .desk-objects button{font-size:14px;width:auto;background:#142019b0;padding:0 9px}
+
+#writing #papers[aria-expanded=true]{color:var(--silk)}
+#writing #sheet-menu{
+  position:absolute;right:0;bottom:calc(100% + 12px);pointer-events:auto;
+  width:214px;padding:5px 12px 13px;text-align:center;
+  border:1px solid #dcb67c77;border-radius:7px;
+  background:linear-gradient(150deg,#302b21f7,#141b16f7);
+  box-shadow:0 6px 25px #0d0c0780;backdrop-filter:blur(9px);
+}
+#writing #sheet-menu>div{display:flex;align-items:center;justify-content:space-between}
+#writing #sheet-number{font-size:15px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+#writing #sheet-menu button{min-width:42px}
+#writing #sheet-menu button:disabled{opacity:.33;cursor:default}
+#writing #sheet-menu button svg{width:18px;height:18px}
+#writing #sheet-next svg{transform:rotate(180deg)}
+#writing #sheet-new{width:100%;color:var(--silk);border-top:1px solid #dcb67c4d}
+#writing #sheet-menu small{display:block;font-size:12px;letter-spacing:.1em;color:#e4d9bb}
+@media(max-width:690px){#writing #papers svg{display:none}}
+@media(max-width:355px){
+  #writing footer>div{gap:2px}
+  #writing #lift{min-width:31px;font-size:13px}
+}
