@@ -88,13 +88,14 @@ export async function loadDisplay(renderer, smallScreen) {
     defines: smallScreen ? {} : { CONTACT_SHADOWS: 1 },
     uniforms: {
       glow: { value: null }, glowGain: { value: 0 },
-      source: { value: target.texture }, look: { value: look }, exposure: { value: 1 },
+      prior: { value: null }, blendBack: { value: 0 }, source: { value: target.texture }, look: { value: look }, exposure: { value: 1 },
       depth: { value: target.depthTexture }, inverseProjection: { value: new THREE.Matrix4() },
       projectionScale: { value: new THREE.Vector2() },
     },
     vertexShader: screenVertex,
     fragmentShader: `
-      uniform sampler2D source, glow;
+      uniform sampler2D source, glow, prior;
+      uniform float blendBack;
       uniform float glowGain;
       uniform highp sampler3D look;
       uniform float exposure;
@@ -140,6 +141,7 @@ export async function loadDisplay(renderer, smallScreen) {
         if (glowGain > 0.) radiance += texture2D(glow,screenUV).rgb * glowGain;
         vec3 encoded = clamp(log2(1.0 + 64.0 * radiance) / log2(4097.0), 0.0, 1.0);
         gl_FragColor = vec4(texture(look, (encoded * 63.0 + .5) / 64.0).rgb, 1.0);
+        if(blendBack>0.) gl_FragColor=mix(gl_FragColor,texture2D(prior,screenUV),blendBack);
       }
     `,
   }));
@@ -149,12 +151,21 @@ export async function loadDisplay(renderer, smallScreen) {
   const canvasCamera = new THREE.Camera();
   const resolution = new THREE.Vector2();
   const glow = smallScreen ? null : createGlow(target,canvasCamera);
+  // Keep the previous graded frame on the GPU only while a section is changing.
+  let prior, start=0, capture=false;
+  const release=()=>{
+    capture=false; start=0;
+    screen.material.uniforms.prior.value=null;
+    prior?.dispose(); prior=null;
+  };
   return {
+    dissolve(){capture=true},
     resize() {
+      release();
       renderer.getDrawingBufferSize(resolution);
       target.setSize(resolution.x, resolution.y);
     },
-    render(scene, camera, lamps = 0) {
+    render(scene, camera, lamps = 0, moving = false) {
       const uniforms = screen.material.uniforms;
       uniforms.exposure.value = renderer.toneMappingExposure;
       uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);
@@ -165,7 +176,16 @@ export async function loadDisplay(renderer, smallScreen) {
       uniforms.glowGain.value = glow ? .22 * THREE.MathUtils.smoothstep(lamps,.26,.95) : 0;
       if (uniforms.glowGain.value > 0) uniforms.glow.value = glow(renderer);
       renderer.setRenderTarget(null);
+      if(moving || (start && performance.now()-start>=340))release();
+      if(prior && !start)start=performance.now();
+      uniforms.blendBack.value=prior ? 1-THREE.MathUtils.smoothstep(performance.now()-start,0,340) : 0;
       renderer.render(canvasScene, canvasCamera);
+      if(capture){
+        release();
+        prior=new THREE.FramebufferTexture(resolution.x,resolution.y);
+        renderer.copyFramebufferToTexture(prior);
+        uniforms.prior.value=prior;
+      }
     },
   };
 }
