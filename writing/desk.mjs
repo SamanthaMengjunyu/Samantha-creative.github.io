@@ -1,11 +1,11 @@
 import * as T from 'three';
 import {icon} from '../garden-icons.mjs';
-import {makeBrush} from './brush.mjs';
-import {installHolder} from './holder.mjs';
+import {makeBrush} from './brush.mjs?paper=1';
+import {installHolder} from './holder.mjs?paper=1';
 import {fillInkstone} from './inkstone.mjs';
-import {createObservation} from './observe.mjs';
+import {createObservation} from './observe.mjs?paper=1';
+import {manuscripts,paintings} from './sheets.mjs?paper=1';
 const smooth=(x,a=0,b=1)=>T.MathUtils.smoothstep(x,a,b);
-const key='garden.writing.sketch.1';
 export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
   const holder=installHolder(root,objects,reducedMotion);
   const well=fillInkstone(objects,reducedMotion);
@@ -46,6 +46,18 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
           ${glyph('<path d="m6 21 10-9 10 9"/>')}<span>观荷</span>
         </button>
         <div>
+          <button id="papers" aria-expanded="false" aria-controls="sheet-menu" title="换纸与翻阅旧稿">
+            ${glyph('<path d="M5 22V4h16M10 9h17v19H10zM14 15h9m-9 5h6"/>')}<span>换纸</span>
+          </button>
+          <div id="sheet-menu" role="group" aria-label="换纸与翻阅旧稿" hidden>
+            <div>
+              <button id="sheet-prev" aria-label="上一张" title="上一张">${skip}</button>
+              <span id="sheet-number" aria-live="polite"></span>
+              <button id="sheet-next" aria-label="下一张" title="下一张">${skip}</button>
+            </div>
+            <button id="sheet-new">${glyph('<path d="M6 16h20M16 6v20"/>')}换新纸</button>
+            <small></small>
+          </div>
           <button class="type" id="format">${read}<span>阅稿</span></button>
           <button class="ink" id="undo" title="撤笔 · ⌘ Z / Ctrl Z" aria-label="撤笔">${undo}<span>撤笔</span></button>
           <b></b>
@@ -65,7 +77,7 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
     stage.classList.remove('quiet');
     if(stage.hidden)return;
     idleTimer=setTimeout(()=>{
-      if(!stage.querySelector('button:focus-visible,.q-level-panel:not([hidden])'))stage.classList.add('quiet');
+      if(!stage.querySelector('button:focus-visible,#sheet-menu:not([hidden]),.q-level-panel:not([hidden])'))stage.classList.add('quiet');
     },4200);
   }
   stage.addEventListener('pointermove',e=>{if(!e.buttons)wake()},{passive:true});
@@ -76,7 +88,8 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
     clearTimeout(timer);$('#tip').textContent=s;
     timer=setTimeout(()=>$('#tip').textContent='',2100);
   }
-  const brush=makeBrush(pad,tip);
+  const brush=makeBrush(pad,tip,()=>inkPages.changed());
+  const inkPages=paintings(pad,brush,tip),textPages=manuscripts(edit,tip);
   const observation=createObservation({stage,objects,holder,ui,act,resume:()=>move('near'),wake});
   let mode='type',open=false,view='near',blend=0,near=0,up=0,previous=0,ready=false;
   const modeKey='garden.writing.mode';
@@ -85,7 +98,7 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
   const stone=$('#stone'),level=$('#ink-level rect');
   let tracking=false,overStone=false,hoverTimer,lastDip=-Infinity;
   const track=e=>{
-    tracking=e.pointerType!=='touch'&&ready&&mode==='ink'&&!e.target.closest('button');
+    tracking=e.pointerType!=='touch'&&ready&&mode==='ink'&&!e.target.closest('button,#sheet-menu');
     cursor.set(e.clientX*2/innerWidth-1,1-e.clientY*2/innerHeight);
   };
   stage.addEventListener('pointermove',track);
@@ -117,7 +130,7 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
   }
   stone.onpointerleave=stone.onpointercancel=leaveStone;
   stone.onclick=$('#dip').onclick=dip;
-  let composing=false,reading=false,saved=true,top=0,offset=0;
+  let composing=false,reading=false,top=0,offset=0;
   const moving=[];
   const sheet=objects.find(o=>o.userData.interact==='paper'&&o.material.userData.relief==='paper');
   const pivot=sheet.position.clone(),vertical=new T.Vector3(0,1,0);
@@ -220,13 +233,9 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
     }
   }
   function count(){
-    $('#words').textContent=mode==='type' ? Array.from(edit.value.replace(/\s/g,'')).length+' 字'+(saved?'':' · 未存储'):'';
+    $('#words').textContent=mode==='type' ? Array.from(edit.value.replace(/\s/g,'')).length+' 字'+(textPages.saved?'':' · 未存储'):'';
   }
-  try{edit.value=localStorage.getItem(key)||'';}catch{saved=false}
-  edit.oninput=()=>{
-    try{localStorage.setItem(key,edit.value);saved=true;}catch{saved=false;tip('本地存储不可用，请导出文稿')}
-    count();
-  };
+  edit.oninput=()=>{textPages.save();count();closeMenu()};
   edit.oncompositionstart=()=>composing=true;
   edit.oncompositionend=()=>composing=false;
   function preview(){
@@ -241,7 +250,51 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
     }
   }
   function focus(){if(ready&&mode==='type'&&!reading){edit.focus({preventScroll:true});edit.scrollTop=top}}
+  const menu=$('#sheet-menu'),papers=$('#papers');
+  const pages=()=>mode==='ink'?inkPages:textPages;
+  function closeMenu(){
+    menu.hidden=true;
+    papers.setAttribute('aria-expanded','false');
+  }
+  function menuState(){
+    const p=pages();
+    $('#sheet-number').textContent='第 '+(p.at+1)+' / '+p.length+' 张';
+    $('#sheet-prev').disabled=p.at===0;
+    $('#sheet-next').disabled=p.at+1===p.length;
+    $('#sheet-new').disabled=p.empty;
+    menu.querySelector('small').textContent=!p.saved?'未存到本机，请及时导出':p.empty?'当前是空白纸':'旧稿保留在此浏览器';
+  }
+  papers.onclick=()=>{
+    if(!menu.hidden){closeMenu();return}
+    if(!ready||brush.busy||composing)return;
+    if(pages().busy){tip('正在取纸…');return}
+    leaveStone();tracking=false;
+    clearTimeout(timer);$('#tip').textContent='';
+    menuState();
+    menu.hidden=false;
+    papers.setAttribute('aria-expanded','true');
+  };
+  stage.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('#sheet-menu,#papers'))closeMenu();
+  });
+  async function turn(i){
+    const p=pages();
+    if(!ready||composing||brush.busy||p.busy||i<0||i>p.length)return;
+    const fresh=i===p.length;
+    if(fresh&&p.empty)return;
+    closeMenu();
+    try{
+      await p.turn(i);
+      if(p===textPages){reading=false;top=0}
+      showLeaf();
+      tip(!p.saved?'仅本次保留，请及时导出':(fresh?'新纸 · ':'')+'第 '+(i+1)+' 张');
+    }catch{tip('换纸失败，原稿仍在')}
+  }
+  $('#sheet-prev').onclick=()=>turn(pages().at-1);
+  $('#sheet-next').onclick=()=>turn(pages().at+1);
+  $('#sheet-new').onclick=()=>turn(pages().length);
   function showLeaf(){
+    closeMenu();
     wake();stage.dataset.mode=mode;stage.dataset.view=view;
     for(const b of stage.querySelectorAll('[data-go]'))b.setAttribute('aria-pressed',String(b.dataset.go===mode));
     $('#lift span').textContent=view==='up'?'续写':'观荷';
@@ -276,6 +329,7 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
     }
     if(!edit.hidden&&ready)top=edit.scrollTop;
     if(mode!==m){
+      if(mode==='ink')inkPages.autosave();
       ready=false;tracking=false;leaveStone();
       try{localStorage.setItem(modeKey,m)}catch{}
     }
@@ -284,7 +338,7 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
   }
   function back(){
     if(composing||brush.busy)return;
-    move('near');open=false;stage.classList.add('changing-desk');
+    inkPages.autosave();move('near');open=false;stage.classList.add('changing-desk');
   }
   const choose=e=>{const b=e.target.closest('[data-go]');if(b)begin(b.dataset.go)};
   stage.onclick=choose;
@@ -296,7 +350,7 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
   $('#next-song').onclick=()=>qin.changeMusic(1);
   $('#ambient').onclick=()=>{ui.mute.click();focus()};
   $('#weight').onclick=()=>$('#weight span').textContent=brush.resize();
-  $('#undo').onclick=brush.undo;
+  $('#undo').onclick=()=>{closeMenu();if(!inkPages.busy)brush.undo()};
   $('#format').onclick=()=>{
     if(composing)return;
     if(!reading){top=edit.scrollTop;preview();book.scrollTop=0}
@@ -307,23 +361,26 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
     setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }
   $('#save').onclick=()=>{download(new Blob([edit.value],{type:'text/markdown;charset=utf-8'}),'亭中手稿.md');focus()};
-  $('#png').onclick=()=>pad.toBlob(b=>download(b,'兰笺墨迹.png'));
+  $('#png').onclick=()=>{if(!inkPages.busy)pad.toBlob(b=>download(b,'兰笺墨迹.png'))};
   window.addEventListener('keydown',e=>{
     if(stage.hidden||ui.panel.open)return;
     e.stopImmediatePropagation();
     if(view==='up')observation.key(e);
     if(!open||composing||e.isComposing||e.keyCode===229||e.repeat)return;
     if(!ready && view==='near' && e.key!=='Escape')return;
+    if(!menu.hidden&&e.key==='Escape'){
+      e.preventDefault();closeMenu();papers.focus({preventScroll:true});return;
+    }
     if(e.key==='Escape'){e.preventDefault();if(view!=='near')move('near');else if(reading&&mode==='type')$('#format').click();else back()}
     if(e.key==='F2'){e.preventDefault();$('#lift').click()}
-    if(ready&&mode==='ink'&&e.code==='Space'&&(tracking||!e.target.closest('button:focus-visible'))){
+    if(ready&&mode==='ink'&&menu.hidden&&e.code==='Space'&&(tracking||!e.target.closest('button:focus-visible'))){
       e.preventDefault();dip();
     }
-    if(ready&&mode==='ink'&&(e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();brush.undo()}
+    if(ready&&mode==='ink'&&(e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();closeMenu();$('#undo').click()}
   },true);
   stage.addEventListener('pointerdown',e=>{
     if(e.target===stage&&view==='wide')move('near');
-    if(e.target.closest('button')&&mode==='type')e.preventDefault();
+    if(e.target.closest('button')&&!e.target.closest('#sheet-menu,#papers')&&mode==='type')e.preventDefault();
   });
   let last=-1,firstInk=true;
   function frame(cam,now,hovered){
@@ -368,7 +425,10 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
     const ok=open&&near===1&&offset===target;
     leaf.inert=!ok;
     if(ok!==ready){ready=ok;focus();if(ok){stage.classList.remove('changing-desk');wake()}}
-    if(ready&&mode==='ink'&&firstInk){firstInk=false;dip()}
+    if(ready&&mode==='ink'&&firstInk){
+      firstInk=false;dip();
+      if(!inkPages.saved)tip('墨迹仅在本次保留，请导出');
+    }
     const writing=ready&&mode==='ink',dipping=well.update(now);
     const aim=writing&&tracking?cursor:null;
     const touchInk=writing&&!brush.busy&&(overStone||dipping);
