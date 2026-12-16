@@ -3,11 +3,11 @@ import {loadDetail,linkDetail} from './detail.mjs';
 import {prepareSky} from './sky-upload.mjs';
 import {modelPool,priority} from './streaming.mjs?desk=1';
 import { entryMaps, finishEntry, setDesk } from './entry-art.mjs';
-import { createWriting } from './writing/desk.mjs?music=1';
+import { createWriting } from './writing/desk.mjs?paper=1';
 import { showPlan } from './garden-intro.mjs?pages=1';
-import { brushSpot } from './writing/holder.mjs';
+import { brushSpot } from './writing/holder.mjs?paper=1';
 import { createQin } from './qin/player.mjs?desk=8';
-import { openBook } from './paper/reader.mjs?pen=1';
+import { openBook } from './paper/reader.mjs?paper=1';
 import { markFocus, syncClimate, setSeatIcon, showWind } from './garden-ui.mjs?qin=2';
 import { climateAt, periods } from './climate.mjs?storm=1';
 import { createSight } from './sight.mjs?pond=3';
@@ -87,7 +87,6 @@ const hotspotData = {
   candle: { x: -1.483, north: 1.45, y: 1.205, label: '点烛', placement: [-106, -15] },
   qin: { x: -.65, north: 1.88, y: 1.22, label: '听琴 · 抚琴', placement: [-52, -17] },
   scroll: { x: -.43, north: 1.38, y: 1.23, label: '展卷', placement: [16, 3] },
-  inkstone: { x: -1.28, north: 1.54, y: 1.20, label: '观砚', placement: [-62, 8] },
   chair: { x: -.40, north: 2.54, y: 1.06, label: '入座', placement: [7, -22] },
 };
 const raycaster = new THREE.Raycaster();
@@ -105,7 +104,7 @@ for (const [tag, spot] of Object.entries(hotspotData)) {
   spot.button = button;
   spot.point = toWorld(spot.x, spot.north, spot.y);
   // Original labels floated above the objects. Anchor the new marks on their surfaces.
-  spot.anchor = toWorld(spot.x, spot.north, {scroll: 1.166, inkstone: 1.158}[tag] ?? spot.y);
+  spot.anchor = toWorld(spot.x, spot.north, tag === 'scroll' ? 1.166 : spot.y);
 }
 
 const stopQin=$('#qin-stop'),miniQin=$('#qin-mini');
@@ -1225,7 +1224,7 @@ function frame(now) {
     horizon.horizonWind.value = reducedMotion ? 0 : wind;
   }
   lightLanterns(nightLamps, lampMaterials, lanternLevel, reducedMotion ? 0 : ambienceTime);
-  candle.update(dt, ambienceTime, wind*(.77*motion.x+.23*motion.y),seated || qin.active || ui.panel.open && ['profile','inkstone'].includes(ui.panel.dataset.kind));
+  candle.update(dt, ambienceTime, wind*(.77*motion.x+.23*motion.y),seated || qin.active || ui.panel.open && ui.panel.dataset.kind==='profile');
   const label = candle.lit ? '熄烛' : '点烛';
   if (deskLight.textContent !== label) deskLight.textContent = label;
   audio.listen(position,heading,atmosphere);
@@ -1359,7 +1358,7 @@ function registerLook(canvas) {
       mouse.set(2 * (event.clientX - rect.left) / rect.width - 1, -2 * (event.clientY - rect.top) / rect.height + 1);
       raycaster.setFromCamera(mouse, camera);
       const target = raycaster.intersectObjects(objects, false).find(hit => hit.object.visible && hit.distance < 2.6);
-      if (target) act(target.object.userData.interact);
+      if (target && target.object.userData.interact!=='inkstone') act(target.object.userData.interact);
     }
     drag = null;
   });
@@ -1398,15 +1397,11 @@ function openPanel(tag) {
     ui.panel.showModal();
     return;
   }
-  appendText('h2', tag === 'inkstone' ? '抄手砚' : '在庭院里走走').id = 'panel-title';
-  if (tag === 'inkstone') {
-    appendText('p', '砚面留出磨堂与弯月形墨池。靠近时可以看到砚侧的浪纹。');
-  } else {
-    appendText('p', '电脑用 WASD 或方向键移动，拖动鼠标环顾。双击场景可锁定鼠标，Esc 退出。朝向物品按 E，或直接点道具。点笔筒提笔，点手卷展卷。点烛台可点烛或吹熄。');
-    appendText('p', 'V 对比原版界面，H 隐藏或恢复界面。坐定后界面会自动淡出，移动鼠标或轻触即可唤回。');
-    appendText('p', '右上角可选择天气和时段。风会随天气转向，雷雨时有闪电，开启环境声能听见远雷。选择昼夜循环后，两分钟轮转一昼夜。选择任一固定时段即可停留。');
-    appendText('p', '手机按住左下的方向键移动，拖动视野环顾。池水、种植区和园子外缘会挡住脚步。');
-  }
+  appendText('h2', '在庭院里走走').id = 'panel-title';
+  appendText('p', '电脑用 WASD 或方向键移动，拖动鼠标环顾。双击场景可锁定鼠标，Esc 退出。朝向物品按 E，或直接点道具。点笔筒提笔，点手卷展卷。点烛台可点烛或吹熄。');
+  appendText('p', 'V 对比原版界面，H 隐藏或恢复界面。坐定后界面会自动淡出，移动鼠标或轻触即可唤回。');
+  appendText('p', '右上角可选择天气和时段。风会随天气转向，雷雨时有闪电，开启环境声能听见远雷。选择昼夜循环后，两分钟轮转一昼夜。选择任一固定时段即可停留。');
+  appendText('p', '手机按住左下的方向键移动，拖动视野环顾。池水、种植区和园子外缘会挡住脚步。');
   if (!ui.panel.open) ui.panel.showModal();
 }
 
@@ -1440,7 +1435,6 @@ async function act(tag) {
     writing.begin();
     return;
   }
-  if (tag === 'inkstone') return openPanel('inkstone');
   if (tag === 'qin') {
     if(writing?.active)return qin.toggleMusic();
     if(document.pointerLockElement)document.exitPointerLock();
@@ -1535,5 +1529,5 @@ ui.mute.addEventListener('click', async () => {
 void enter(params.get('view') === 'seat' ? 'seat' : 'walk').then(() => {
   const sheet = params.get('sheet');
   if (active && sheet === 'qin') act('qin');
-  if (active && ['help','profile','inkstone'].includes(sheet)) openPanel(sheet);
+  if (active && ['help','profile'].includes(sheet)) openPanel(sheet);
 });
