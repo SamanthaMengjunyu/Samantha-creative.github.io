@@ -134,9 +134,15 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
     if(mat?.userData.relief!=='panel')return;
     panel=mat;
     const prev=mat.onBeforeCompile,oldKey=mat.customProgramCacheKey();
-    mat.customProgramCacheKey=()=>oldKey+'/writing';
+    mat.customProgramCacheKey=()=>oldKey+'/writing-holder';
     mat.onBeforeCompile=(shader,render)=>{
       prev.call(mat,shader,render);
+      // panel-ao.png still contains the original cup in 04-desk-relief.glb.
+      // Fade only that footprint out of the bake before Three applies AO.
+      // The relocated cup gets its own contact shadow below.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',
+        T.ShaderChunk.aomap_fragment.replace('aoMapIntensity',
+          '(aoMapIntensity * smoothstep(.064, .126, distance(onBoard.xz, vec2(-.085, -1.887))))'));
       shader.uniforms.writingAO=contact;
       shader.uniforms.brushAO=holder.resting;
       shader.fragmentShader='uniform float writingAO,brushAO;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
