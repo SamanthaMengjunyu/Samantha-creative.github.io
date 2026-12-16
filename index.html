@@ -31,6 +31,60 @@
     }
     .revealing .quick-read {display:none}
     @media(max-height:480px){.building .quick-read{top:0;right:1%;font-size:13px}}
+    .place-and-detail{display:flex;align-items:center;pointer-events:none;white-space:nowrap}
+    #garden-progress{
+      display:flex;gap:8px;align-items:center;position:relative;isolation:isolate;
+      color:var(--porcelain,#fff6df);font:500 15px/1.5 var(--serif);letter-spacing:.11em;
+      text-shadow:var(--veil,0 1px 4px #10170b);pointer-events:none;user-select:none;
+      opacity:1;transition:opacity .65s;
+    }
+    #garden-progress:before{
+      content:'';position:absolute;inset:-9px -18px;z-index:-1;
+      background:radial-gradient(ellipse,#0c1d16a6 0%,#0c1d1652 50%,transparent 73%);
+    }
+    #garden-progress svg{width:23px;height:23px;flex:none;overflow:visible;
+      filter:drop-shadow(0 1px 2px #0e160c);color:var(--gold,#ecd29a)}
+    #garden-arc{transition:stroke-dashoffset .36s ease-out}
+    #garden-brush{transform-origin:14px 14px;animation:trace-garden 2.8s linear infinite}
+    @keyframes trace-garden{to{transform:rotate(360deg)}}
+    #garden-progress:not([data-state="loading"]) #garden-brush,
+    #garden-progress:not([data-state="done"]):not([data-state="fading"]) #garden-star{display:none}
+    #garden-progress:is([data-state="done"],[data-state="fading"]){color:#f9e6bb}
+    #garden-progress[data-state="fading"]{opacity:0}
+    #garden-progress #garden-retry{
+      pointer-events:auto;color:#ffe0a1;min-height:36px;padding:0 4px;
+      font:inherit;letter-spacing:inherit;text-decoration:underline;text-underline-offset:4px
+    }
+    #garden-progress #garden-retry:hover{color:white}
+    body:not(.classic) .place-and-detail:has(#garden-progress:not([hidden])) .location{
+      overflow:visible;max-width:220px;transition:opacity .55s,max-width .6s
+    }
+    body:not(.classic) .place-and-detail:has(#garden-progress:not([hidden])) .location:after{width:37px}
+    body:not(.classic) .place-and-detail:has(#garden-progress:not([hidden])) .location.faded{
+      max-width:0;transition:opacity .5s,max-width .65s .45s
+    }
+    body:not(.classic) #hud.still:not(.clean) .footer:has(#garden-progress:not([hidden])){opacity:1}
+    body:not(.classic) #hud.still .footer .toolbar-set{opacity:0}
+    .classic #garden-progress{margin-left:14px}
+    @media(max-width:940px){
+      body:not(.classic) .hud:has(#garden-progress:not([hidden])) .notice{bottom:80px}
+    }
+    @media(max-width:650px){
+      .place-and-detail{flex-direction:column;align-items:flex-start}
+      #garden-progress{height:23px;font-size:13px;gap:6px;letter-spacing:.06em}
+      #garden-progress svg{width:20px;height:20px}
+      body:not(.classic) .place-and-detail:has(#garden-progress:not([hidden])) .location{
+        min-height:0;height:21px;max-width:none;overflow:visible;transition:opacity .5s
+      }
+      body:not(.classic) .place-and-detail:has(#garden-progress:not([hidden])) .location.faded{max-width:none}
+      .classic #garden-progress{margin:3px 0 0}
+      .classic .place-and-detail:has(#garden-progress:not([hidden])) .location{display:none}
+    }
+    @media(max-width:355px){
+      #garden-progress{font-size:12px;gap:4px;letter-spacing:0}
+      #garden-progress svg{width:18px;height:18px}
+    }
+    @media(prefers-reduced-motion:reduce){#garden-brush{display:none}}
   </style>
 </head>
 <body>
@@ -93,7 +147,20 @@
         <button data-key="KeyD" aria-label="向右" class="right">→</button>
       </div>
       <footer class="footer">
-        <span id="position-label" class="location">池东步道</span>
+        <div class="place-and-detail">
+          <span id="position-label" class="location">池东步道</span>
+          <div id="garden-progress" hidden>
+            <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <circle cx="14" cy="14" r="11.4" stroke="currentColor" stroke-width="1.3" opacity=".43"/>
+              <circle id="garden-arc" transform="rotate(-90 14 14)" cx="14" cy="14" r="11.4" pathLength="100"
+                stroke="#ffdfa0" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/>
+              <path id="garden-brush" fill="#fff1c2" d="M6.4 15.2C5.4 9.1 10.2 5 15.6 5.7C19 6 21.6 8.7 21.9 11.4Q18.6 5.5 12.9 7.2C9.3 8.4 9.5 11.8 8.4 14.9Q7.4 17 6.4 15.2Z"/>
+              <path id="garden-star" fill="#fff1c2" d="M14 5.8Q14.9 13 21.5 14Q15 15 14 22.2Q13 15 6.5 14Q13 13 14 5.8Z"/>
+            </svg>
+            <span id="garden-detail-label" role="status" aria-live="polite" aria-atomic="true"></span>
+            <button type="button" id="garden-retry" aria-label="重试未载入的庭院细节" hidden>重试</button>
+          </div>
+        </div>
         <div class="toolbar-set">
           <button id="desk-light" hidden>点烛</button>
           <button id="seat">坐下赏景</button>
@@ -110,7 +177,7 @@
     </dialog>
     <noscript><span class="no-script">请启用 JavaScript 后进入庭院。</span></noscript>
   </main>
-  <script type="module" src="./garden.mjs?pen=1&amp;garden=stream3&amp;scroll=10"
+  <script type="module" src="./garden.mjs?pen=1&amp;garden=stream3a&amp;scroll=10"
     onerror="document.getElementById('load-status').textContent='加载失败，请刷新重试'"></script>
 </body>
 </html>
