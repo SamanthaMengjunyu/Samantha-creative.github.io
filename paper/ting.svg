@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>小拙亭 · 一隅观荷</title>
+  <path fill="#b33724" d="M13 1Q32 0 51 1Q63 1 63 13Q64 32 63 51Q63 63 51 63Q32 64 13 63Q1 63 1 51Q0 32 1 13Q1 1 13 1Z"/>
+  <g fill="#fff2ce">
+    <path fill-rule="evenodd" d="M4 21C13 25 25 18 32 10C39 18 51 25 60 21Q57 30 48 30H16Q7 30 4 21ZM22 24Q28 21 32 17Q36 21 42 24Z"/>
+    <path d="M16 28H22V46H16ZM42 28H48V46H42Z"/>
+    <path d="M12 43H52L55 48H9Z"/>
+  </g>
+  <g fill="#ffd27a">
+    <circle cx="32" cy="9.5" r="3.5"/>
+    <path d="M12 54Q20 50 32 53T52 52Q45 59 32 57T12 54Z"/>
+  </g>
+</svg>
