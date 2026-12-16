@@ -1,17 +1,17 @@
-import { createListening } from './listening.mjs?menu=2';
+import { createListening } from './listening.mjs?menu=3';
 import { createStrings, songs } from './strings.mjs?desk=3';
 import { instrument } from './instrument.mjs';
 import { icon } from '../garden-icons.mjs';
 
-const letters='ASDFGHJ';
+// Both key groups mirror neighbouring physical keys on a QWERTY keyboard.
+const letters='UIOPJKL';
+const left='WERSDF',frets=[11,10,9,8,7,5];
 const names='一二三四五六七';
 const huiName=h=>['','一','二','三','四','五','六','七','八','九','十','十一','十二','十三'][h]+'徽';
 const arrow='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 5l-7 7 7 7"/></svg>';
 
 export function createQin(audio,onPlaying,toggleCandle,reduced){
   const strings=createStrings(audio);
-  const left='QWERTY',frets=[11,10,9,8,7,5];
-  const right=['KeyU','KeyI','KeyO','KeyP','BracketLeft','BracketRight','Backslash'];
   const root=document.createElement('section');
   root.id='qin';
   root.hidden=true;
@@ -32,10 +32,12 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
     <aside hidden>
       <h2>指法小笺</h2>
       <dl>
-        <dt>按弦</dt><dd>轻点琴徽选音，再点松开。也可按住 <b>Q W E R T Y</b> 选徽位，松手回到原位。</dd>
-        <dt>拨弦</dt><dd>点弦发声，纵划扫弦，沿弦拖动滑音。键盘可用 <b>A S D F G H J</b>、数字 <b>1–7</b> 或 <b>U I O P [ ] ＼</b>。</dd>
-        <dt>泛音</dt><dd>点「泛音」切换轻触，默认七徽。按住 <b>Shift</b> 临时按七徽。</dd>
-        <dt>听曲</dt><dd>点播放方式切换顺序、随机或循环。播放中按 <b>Esc</b> 返回庭院，琴声会继续。空格止音或暂停。</dd>
+        <dt>左手</dt><dd>按住 <b>W E R</b> 或 <b>S D F</b> 选徽，松手还原。也可以点琴徽选音，再点松开。</dd>
+        <dt>右手</dt><dd><b>U I O P</b> 拨一至四弦，<b>J K L</b> 拨五至七弦。也可用数字 <b>1–7</b>，或在弦上纵划扫弦、横移滑音。</dd>
+        <dt>散音</dt><dd>按 <b>Q</b> 松开徽位并退出泛音，再拨弦。</dd>
+        <dt>泛音</dt><dd>按 <b>A</b> 切换泛音，未选徽时用七徽。再按一次退出。</dd>
+        <dt>止音</dt><dd>按<b>空格</b>收住余音，保留跟弹进度。听曲时空格控制播放和暂停。</dd>
+        <dt>试一试</dt><dd>按住 <b>D</b>，轻点 <b>O</b>，弹出七徽三弦。松开 <b>D</b> 再点 <b>O</b>，听听散音。</dd>
       </dl>
     </aside>
     <svg class="q-trace" aria-hidden="true">${[...letters].map(()=>'<polyline class="q-wire"/>').join('')}</svg>
@@ -49,21 +51,23 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
         <span class="q-phrase"></span><button class="q-demo">示范</button><button class="q-reset">重练</button>
       </div>
       <div class="q-listen"><button class="q-play" aria-label="播放">${icon('playback')}</button><time>0:00</time>
-        <input type="range" min="0" max="1" step=".01" value="0" aria-label="琴曲进度"><time>0:00</time>
+        <input class="q-seek" type="range" min="0" max="1" step=".01" value="0" aria-label="琴曲进度"><time>0:00</time>
         <div class="q-order-wrap">
           <button class="q-order" aria-expanded="false" aria-controls="qin-orders"></button>
           <div class="q-options" id="qin-orders" role="group" aria-label="播放方式" hidden></div>
         </div></div>
       <div class="q-info" role="status"></div>
       <div class="q-hands">
-        <div class="q-left"><span>左手</span>
-          <button class="q-clear">散音</button>
-          ${frets.map((h,i)=>`<button data-hui="${h}" aria-label="${huiName(h)} ${left[i]}">${huiName(h)}<small>${left[i]}</small></button>`).join('')}
-          <button class="q-harm">泛音</button>
+        <div class="q-left" role="group" aria-label="左手按徽">
+          <span>左手</span>
+          <button class="q-clear" aria-keyshortcuts="Q"><small>Q</small>散音</button>
+          ${frets.map((h,i)=>`${i===3?'<button class="q-harm" aria-keyshortcuts="A"><small>A</small>泛音</button>':''}
+            <button data-hui="${h}" aria-label="${huiName(h)} ${left[i]}" aria-keyshortcuts="${left[i]}"><small>${left[i]}</small>${huiName(h)}</button>`).join('')}
         </div>
-        <div class="q-right"><span>右手</span>
-          ${[...letters].map((c,i)=>`<button class="q-string" aria-label="${names[i]}弦 ${c}" aria-keyshortcuts="${c} ${i+1}">${names[i]}<small>${c}</small></button>`).join('')}
-          <button class="q-hush">止音</button>
+        <div class="q-right" role="group" aria-label="右手拨弦">
+          <span>右手</span>
+          ${[...letters].map((c,i)=>`<button class="q-string" aria-label="${names[i]}弦 ${c}" aria-keyshortcuts="${c} ${i+1}"><small>${c}</small>${names[i]}弦</button>`).join('')}
+          <button class="q-hush" aria-keyshortcuts="Space"><small>空格</small>止音</button>
         </div>
       </div>
     </div>`;
@@ -73,8 +77,9 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
   const rows=all('.q-string'),modes=all('[data-mode]'),marks=all('.q-mark'),fretsUI=all('[data-hui]');
   const info=$('.q-info'),listening=createListening(audio,root,onPlaying);
   const contacts=new Map(),held=new Map(),timers=[];
-  let selected=0,harmonic=false,shift=false;
-  let mode='free',track=0,step=0,misses=0,demonstrating=false,started=0,frame=0,cursor=0,revision=0;
+  let selected=0,harmonic=false,shift=false,hushTimer;
+  let mode='free',track=0,step=0,misses=0,revision=0;
+  let demonstrating=false,started=0,frame=0,cursor=0,exampleStep=0;
   const song=()=>songs[track];
   function fingering(){
     return {hui:[...held.values()].at(-1)|| (shift?7:selected) || (harmonic?7:0),harmonic};
@@ -85,8 +90,9 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
     $('.q-clear').setAttribute('aria-pressed',String(!hui));
     fretsUI.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.hui===hui)));
     marks.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===hui)));
+    if(mode==='guide')guide();
     if(mode==='free'){
-      info.textContent=hui?(harmonic?'泛音':'按音')+' · '+huiName(hui):'点徽选音　·　纵划扫弦　·　横移滑音';
+      info.textContent=hui?(harmonic?'泛音':'按音')+' · '+huiName(hui):'左手按徽　·　右手拨弦';
       info.classList.toggle('q-hint',!hui);
     }
   }
@@ -101,16 +107,20 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
     timers[i]=setTimeout(()=>{for(const item of [rows[i],w.line])item.classList.remove('struck','miss');},mode==='free'?420:230);
   }
   function guide(){
-    const notes=song().notes,n=notes[step];
+    const notes=song().notes,at=demonstrating?exampleStep:step,n=notes[at];
     rows.forEach((r,i)=>{
       for(const item of [r,model.wires[i].line])item.classList.toggle('cue',i===n?.string);
     });
     fretsUI.forEach(b=>b.classList.toggle('cue',+b.dataset.hui===n?.hui));
-    $('.q-phrase').textContent=step+' / '+notes.length;
+    $('.q-harm').classList.toggle('cue',!!n?.harmonic && (demonstrating||!harmonic));
+    $('.q-clear').classList.toggle('cue',!!n && (!n.hui || (!demonstrating && harmonic && !n.harmonic)));
+    $('.q-phrase').textContent=at+' / '+notes.length;
     $('.q-reset').textContent=n?'重练':'再弹一次';
     if(!n){info.textContent=misses?'曲终　·　错音 '+misses+' 次':'一曲终　·　全曲无误';return;}
     const key=left[frets.indexOf(n.hui)];
-    info.textContent=(n.hui?(n.harmonic?'泛音 ':'按音 ')+huiName(n.hui)+' '+key:'散音')+'　＋　'+names[n.string]+'弦 '+letters[n.string];
+    const action=n.harmonic?(harmonic||demonstrating?'泛音 ':'按 A 开泛音 · '):(!demonstrating&&harmonic?'按 Q 复位 · ':'');
+    const finger=n.hui?action+huiName(n.hui)+' '+key:'散音 Q';
+    info.textContent=finger+'　＋　'+names[n.string]+'弦 '+letters[n.string];
   }
   function stopDemo(){
     revision++;
@@ -118,7 +128,15 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
     strings.stop();
     demonstrating=false;
     $('.q-demo').textContent='示范';
-    if(mode==='guide'){step=0;guide();}
+    if(mode==='guide')guide();
+  }
+  function hush(){
+    stopDemo();
+    for(const item of [...rows,...all('.q-wire')])item.classList.remove('struck','miss');
+    const b=$('.q-hush');
+    b.classList.add('struck');
+    clearTimeout(hushTimer);
+    hushTimer=setTimeout(()=>b.classList.remove('struck'),200);
   }
   function tick(){
     if(!demonstrating)return;
@@ -126,7 +144,7 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
     if(t>=duration){stopDemo();return;}
     while(cursor<notes.length && notes[cursor].at<=t){
       if(t-notes[cursor].at<.28){
-        step=cursor;
+        exampleStep=cursor;
         guide();
         pulse(notes[cursor].string);
       }
@@ -140,14 +158,14 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
     try{
       await strings.ready();
       if(token!==revision)return;
-      step=misses=cursor=0;
-      guide();
+      exampleStep=cursor=0;
       started=audio.context.currentTime+.04;
       // Schedule the demonstration against the audio clock.
       song().notes.forEach((note,i)=>{
         strings.pluck(note.string,started+note.at,i%4===0?1:.86+.08*Math.cos(i*2.4),note);
       });
       demonstrating=true;
+      guide();
       $('.q-demo').textContent='停示范';
       tick();
     }catch{if(token===revision)info.textContent='琴音未能载入，请再试一次';}
@@ -159,13 +177,12 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
     close.setAttribute('aria-label',mode==='listen'?'结束听曲并退出':'退出抚琴');
     info.classList.remove('q-hint');
     modes.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
-    for(const item of [...rows,...all('.q-wire'),...fretsUI])item.classList.remove('cue','struck','miss');
+    for(const item of [...all('.q-hands button'),...all('.q-wire')])item.classList.remove('cue','struck','miss');
     info.textContent='';
     if(mode==='guide')$('.q-meta strong').textContent=song().title;
     refresh();
     if(mode==='guide'){
       $('.q-demo').textContent=demonstrating?'停示范':'示范';
-      guide();
     }
     if(mode==='listen'){
       highlight(-1);
@@ -238,7 +255,7 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
   $('.q-next').onclick=()=>choose(mode,1);
   $('.q-demo').onclick=()=>demonstrating?stopDemo():demonstrate();
   $('.q-reset').onclick=()=>{stopDemo();resetHands();step=misses=0;render();};
-  $('.q-hush').onclick=stopDemo;
+  $('.q-hush').onclick=hush;
   $('.q-harm').onclick=()=>{harmonic=!harmonic;refresh();};
   $('.q-clear').onclick=()=>{resetHands();refresh();};
   function select(h){
@@ -293,44 +310,51 @@ export function createQin(audio,onPlaying,toggleCandle,reduced){
     r.onclick=e=>{if(!e.detail)strike(i);};
   });
   window.addEventListener('keydown',e=>{
-    if(root.hidden||e.metaKey||e.ctrlKey||e.altKey)return;
-    if(mode==='listen'){
-      listening.wake();
-      if(e.code==='Escape'&&listening.dismissMenu()){e.preventDefault();return;}
-    }
-    const m=e.code.match(/^(?:Digit|Numpad)([1-7])$/);
-    const letter=e.code.startsWith('Key')?e.code.slice(3):' ';
-    const key=m?Number(m[1])-1:Math.max(right.indexOf(e.code),letters.indexOf(letter));
+    if(root.hidden||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
+    if(mode==='listen')listening.wake();
     if(e.code==='Escape'){
       e.preventDefault();
+      if(e.repeat || (mode==='listen'&&listening.dismissMenu()))return;
       if(!$('aside').hidden)$('.q-help').click();else exit();
-    }else if(key>=0){
+      return;
+    }
+    if(e.code==='Space'){
       e.preventDefault();
-      if(!e.repeat)strike(key);
-    }else if(left.includes(letter)||e.key==='Shift'){
-      if(e.repeat)return;
-      if(mode==='listen')choose('free');
-      if(e.key==='Shift')shift=true;else held.set(e.code,frets[left.indexOf(letter)]);
+      if(!e.repeat)mode==='listen'?listening.toggle():hush();
+      return;
+    }
+    if(mode==='listen')return;
+    const digit=e.code.match(/^(?:Digit|Numpad)([1-7])$/);
+    const letter=e.code.startsWith('Key')?e.code.slice(3):' ';
+    const string=digit?Number(digit[1])-1:letters.indexOf(letter);
+    const fret=left.indexOf(letter);
+    if(string<0 && fret<0 && letter!=='Q' && letter!=='A' && e.key!=='Shift')return;
+    e.preventDefault();
+    if(e.repeat)return;
+    if(string>=0)strike(string);
+    else if(letter==='Q')$('.q-clear').click();
+    else if(letter==='A')$('.q-harm').click();
+    else{
+      if(e.key==='Shift')shift=true;
+      else held.set(e.code,frets[fret]);
       refresh();
-    }else if(e.code==='Space'){
-      e.preventDefault();
-      if(!e.repeat)mode==='listen'?listening.toggle():stopDemo();
     }
   });
   window.addEventListener('keyup',e=>{
-    if(root.hidden)return;
+    if(root.hidden||mode==='listen')return;
     if(e.key==='Shift'){shift=e.shiftKey;refresh();}
     else if(held.delete(e.code))refresh();
   });
-  window.addEventListener('blur',()=>{
+  function releaseKeys(){
     if(root.hidden)return;
     held.clear();contacts.clear();shift=false;refresh();
-  });
+  }
+  window.addEventListener('blur',releaseKeys);
   function stop(reset=true){
     stopDemo();listening.pause({reset});
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop(false);});
-  return {open,stop,endMusic,toggleMusic:listening.toggle,changeMusic:listening.change,
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseKeys();stop(false);}});
+  return {open,stop,endMusic,addVolume:listening.addVolume,toggleMusic:listening.toggle,changeMusic:listening.change,
     get musicTitle(){return listening.title},
     attach:model.attach,frame:model.frame,get active(){return !root.hidden||model.moving;}};
 }
