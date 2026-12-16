@@ -60,14 +60,19 @@ const raised=[
 ];
 const blooms=[[1.22,5.97,1.93,1.16],[.58,6.96,1.32,.81],[-1.63,7.46,1.58,.97],[-1.11,8.96,1.26,.76]];
 
-export function plantPond(root,lods) {
+export function plantPond(root,lods,preview=false) {
   const originals=[];
   root.traverse(n=>{
     if(n.isMesh && n.name.startsWith('莲')) {
       originals.push(n);
     }
   });
-  detailLotus(originals);
+  if(!preview) detailLotus(originals);
+  else {
+    root.updateMatrixWorld(true);
+    lods=parts.map(([kind,part,id])=>originals.find(n=>n.name.includes(kind)&&n.name.includes(part)&&n.name.endsWith(id))?.geometry)
+      .map(g=>g && ({vertices:g.attributes.position.count,original:g.index.count,index:g.index}));
+  }
   if(!lods)return;
   const sources=parts.map(([kind,part,id])=>originals.find(n=>
     n.name.includes(kind) && n.name.includes(part) && n.name.endsWith(id)));
