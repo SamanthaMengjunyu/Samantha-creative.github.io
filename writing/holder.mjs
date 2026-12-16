@@ -100,7 +100,12 @@ export function installHolder(root,objects,reduced){
   }
   pot.removeFromParent();
   pot.position.sub(old);
-  cup.add(pot);
+  // The pine relief is centred about 29 degrees from +Z on the original cylinder.
+  // Turn just the shell, leaving the loose brushes and their pickup path in place.
+  const shell=new T.Group();
+  shell.rotation.y=Math.atan2(-.74-base.x,-2.50-base.z)-T.MathUtils.degToRad(29);
+  shell.add(pot);
+  cup.add(shell);
   cup.position.copy(base);
   pen.position.copy(start);
   const rest=penRest();
