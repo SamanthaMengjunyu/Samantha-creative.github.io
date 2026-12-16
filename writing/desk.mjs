@@ -58,13 +58,14 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
     <span id="tip" role="status"></span>`;
   document.body.append(stage);
   const $=s=>stage.querySelector(s), edit=$('textarea'),book=$('article'),pad=$('canvas'),leaf=$('#leaf');
+  qin.addVolume($('#ambient'),'writing');
   let timer,idleTimer;
   function wake(){
     clearTimeout(idleTimer);
     stage.classList.remove('quiet');
     if(stage.hidden)return;
     idleTimer=setTimeout(()=>{
-      if(!stage.querySelector('button:focus-visible'))stage.classList.add('quiet');
+      if(!stage.querySelector('button:focus-visible,.q-level-panel:not([hidden])'))stage.classList.add('quiet');
     },4200);
   }
   stage.addEventListener('pointermove',e=>{if(!e.buttons)wake()},{passive:true});
@@ -381,14 +382,17 @@ export function createWriting({root,renderer,ui,qin,reducedMotion,objects,act}){
     leaf.style.pointerEvents=ready?'auto':'none';
     leaf.style.opacity=smooth(blend,.83,1);
     if(!leaf.hidden)project(cam);else $('#stone').hidden=true;
-    const playing=document.querySelector('#qin-stop').classList.contains('playing');
+    const control=document.querySelector('#qin-stop');
+    const playing=control.classList.contains('playing'),loading=control.classList.contains('loading');
+    $('#music').classList.toggle('loading',loading);
     observation.update(cam,playing);
-    const title=view==='up'?qin.musicTitle:playing?'暂停':'听琴';
+    const title=loading?'载入中':view==='up'?qin.musicTitle:playing?'暂停':'听琴';
     if($('#music span').textContent!==title)$('#music span').textContent=title;
-    if($('#music').getAttribute('aria-pressed')!==String(playing)){
+    const action=loading?'琴曲加载中，点击取消':playing?'暂停琴曲':'播放琴曲';
+    if($('#music').title!==action){
       $('#music').setAttribute('aria-pressed',String(playing));
-      $('#music').setAttribute('aria-label',playing?'暂停琴曲':'播放琴曲');
-      $('#music').title=playing?'暂停琴曲':'播放琴曲';
+      $('#music').setAttribute('aria-label',action);
+      $('#music').title=action;
     }
     $('#ambient').setAttribute('aria-pressed',ui.mute.getAttribute('aria-pressed'));
     stage.classList.toggle('moving',!ready);
