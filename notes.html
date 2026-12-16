@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fae9ce">
   <title>造物手记 · Sasa 的 AI 实验随笔</title>
-  <meta name="description" content="一部可以游玩的电影，一只偶尔不理人的像素猫，一张曲式草图，一个会记错的助手。Sasa 记录四次动手做 AI 原型的经过。">
+  <meta name="description" content="一部可以游玩的电影，一只抬头看球的像素猫，一张曲式草图，一个会记错的助手。Sasa 记录四次动手做 AI 原型的经过。">
   <link rel="icon" type="image/png" sizes="180x180" href="./paper/ting.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./paper/ting.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./paper/ting.png">
   <link rel="preload" href="./paper/notes-brush.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="./paper/notes.css">
-  <script type="module" src="./paper/notes.mjs"></script>
+  <link rel="stylesheet" href="./paper/notes.css?rig=1">
+  <script type="module" src="./paper/notes.mjs?rig=1"></script>
 </head>
 <body id="top">
   <header class="mast">
@@ -70,18 +70,38 @@
 
     <article id="cat" aria-labelledby="cat-title">
       <header>
-        <p class="chapter">小栗 · 像素桌宠 <small>行为实验</small></p>
-        <h2 id="cat-title">猫的底层代码，究竟是什么？</h2>
+        <p class="chapter">小栗 · 像素桌宠 <small>骨骼实验</small></p>
+        <h2 id="cat-title">小栗抬起头，<span style="display:inline-block">背上的花纹怎么动？</span></h2>
       </header>
       <div class="illustrations">
         <figure>
           <div class="plate">
-            <img id="pet" loading="lazy" src="./paper/chestnut.png" width="848" height="592" alt="像素猫小栗与纸箱、蓝色玩具，下方是 GRU 模式下的训练面板">
+            <img id="pet" loading="lazy" src="./paper/xiaoli.gif" width="288" height="190" alt="灰虎斑小栗的正面与背面，尾巴从身后抬起又落下">
           </div>
-          <figcaption class="playback">小栗绕过纸箱寻找玩具 <button hidden type="button" aria-controls="pet">播放动图</button></figcaption>
-          <noscript><a href="./paper/chestnut.gif">看找玩具的动图</a></noscript>
+          <figcaption class="playback">正面与背面 · 看尾巴怎么动 <button hidden type="button" aria-controls="pet">播放动图</button></figcaption>
         </figure>
         <figure class="supplement">
+          <a class="plate" href="./paper/xiaoli-rig.png">
+            <img loading="lazy" src="./paper/xiaoli-rig.png" width="820" height="360" alt="小栗从低伏到挺身。左边是侧面像素图，右边依次是正面、斜前方和背面的骨架。">
+          </a>
+          <figcaption>上排低伏，下排挺身。看胸口抬高了多少，再看两只前爪还在不在原地。点击放大。</figcaption>
+        </figure>
+      </div>
+      <div class="essay">
+        <h3>起念</h3>
+        <p>假如我随手拖进一张毛线球的照片，它就落在小栗脚边。小栗伸爪一拨，毛线球滚到纸箱后面。它会绕过去找吗？</p>
+        <p>我想试试，能不能用一个很小的图像模型，把随手拖进来的东西变成像素道具，让角色跟它们玩起来。<em>这个场景还在想象里。我先从给像素猫绑骨骼做起。</em></p>
+        <h3>尝试</h3>
+        <p>我把一颗小球悬在小栗眼前，让它从低伏慢慢挺起胸口，抬头看球。给自己定了个规矩，整个动作里，两只前爪都要踩在原地。</p>
+        <p>我把脊柱分成几段，让肩胛跟着胸口移动，再从肩膀往下算，前腿要弯成什么角度，爪子才不会在地上滑。灰虎斑的花纹也要跟着背脊一起弯。</p>
+        <h3>观察</h3>
+        <p>换到背面，最有意思的是尾巴。尾巴竖着的时候，挡住了背上的一小块毛。等它落下去，那一块该画什么？</p>
+        <p>我给尾巴留了六段关节，也给尾根后面补了毛色。一张站姿图上看不见的地方，动起来就得交代清楚。</p>
+        <aside><h3>未解</h3><p>如果换一只长毛猫，连脚踝都被毛挡住了，还能从几张图里找到合适的关节位置吗？</p></aside>
+        <details>
+          <summary>另一则实验 · 小栗会发多久的呆？</summary>
+          <p>骨骼管的是动作怎么做。我还用真实猫咪的行为记录训练过一个 1,534 个参数的 GRU，试着猜它接下来会做什么、做多久。它在这组小样本上比转移表多猜对了 3.4 个百分点，时长误差却稍大一些。</p>
+          <figure>
           <table>
             <caption>小样本记录 · 169 次下一动作预测</caption>
             <thead><tr><th scope="col">预测方法</th><th scope="col">首选命中率</th><th scope="col">时长误差</th></tr></thead>
@@ -92,18 +112,8 @@
             </tbody>
           </table>
           <figcaption>同一只猫的三段记录，轮流留出一段测试。时长误差按实际下一动作计算，取绝对值的平均数。<a href="https://github.com/IsaacTSampson/purrbuddy-labelled-imu-data/tree/09af64905684b398eb45ee0d8487e13bcd8de639" target="_blank" rel="noopener noreferrer">Purrbuddy 数据说明 ↗</a></figcaption>
-        </figure>
-      </div>
-      <div class="essay">
-        <h3>起念</h3>
-        <p>我们常开玩笑，说猫的底层代码里写着喜欢纸箱。可它为什么偏偏在这一刻站起来，走两步，闻闻地面，又坐下了？</p>
-        <p>人发呆时会转笔，猫路过纸箱也会停一停。这些动作发生之前，似乎都用不着在心里说上一句话。我好奇，<em>行为会不会也有一套说不清、却学得会的语言？</em></p>
-        <h3>尝试</h3>
-        <p>我给自己出了个题。没有大语言模型，只有一小块 2.5D 地面和一只像表情包一样粗糙的像素猫。光靠动作和停顿，能让人觉得它有自己的生活吗？</p>
-        <p>我用真实猫咪的行为记录，训练了一个只有 1,534 个参数的 GRU。它看最近最多六个动作和持续时间，推测下一步做什么、做多久。看不见玩具时怎么绕过纸箱，则由我写的视线和寻路规则决定。</p>
-        <h3>观察</h3>
-        <p>在这批小样本上，GRU 猜中下一动作的比例比转移表高了 3.4 个百分点，猜时长却没占到便宜。可一只猫发多久的呆，恰好是我最在意的细节。</p>
-        <aside><h3>未解</h3><p>把原版和 GRU 模式的名字藏起来，让人各看一会儿。哪一只更像猫？我还想做一次这样的盲测。</p></aside>
+          </figure>
+        </details>
       </div>
     </article>
 
