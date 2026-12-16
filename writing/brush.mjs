@@ -1,11 +1,14 @@
-export function makeBrush(pad,tip){
+export function makeBrush(pad,tip,changed=()=>{}){
   const ctx=pad.getContext('2d'),undo=[],sizes=[13,24,42],labels=['小楷','中笔','大笔'];
   const capacity=16000;
-  let ink=1,size=1,stroke=null,seed=37,bloom=[],frame;
+  let ink=1,size=1,stroke=null,marked=false,seed=37,bloom=[],frame;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   function dab(x,y,r,alpha,angle){
     ctx.beginPath();ctx.ellipse(x,y,r,.78*r,angle,0,2*Math.PI);
     ctx.fillStyle='rgba(18,17,15,'+alpha+')';ctx.fill();
+  }
+  function settle(){
+    cancelAnimationFrame(frame);frame=0;bloom=[];
   }
   function diffuse(){
     frame=0;
@@ -54,7 +57,8 @@ export function makeBrush(pad,tip){
     e.preventDefault();
     pad.setPointerCapture(e.pointerId);
     if(undo.length>=8)undo.shift();
-    undo.push({pic:ctx.getImageData(0,0,pad.width,pad.height),ink});
+    undo.push({pic:ctx.getImageData(0,0,pad.width,pad.height),ink,marked});
+    marked=true;
     stroke={id:e.pointerId,x:e.offsetX*2,y:e.offsetY*2,r:sizes[size]*.2,t:e.timeStamp,hairs:Array.from({length:54},()=>{
       const a=rand()*Math.PI*2,r=Math.sqrt(rand());
       return {x:r*Math.cos(a),y:r*.85*Math.sin(a),level:rand()*.86+r*.14};
@@ -76,19 +80,27 @@ export function makeBrush(pad,tip){
   };
   pad.onpointerup=pad.onlostpointercapture=pad.onpointercancel=e=>{
     if(e.pointerId!==stroke?.id)return;
-    stroke=null;
+    stroke=null;changed();
     if(ink<.09&&undo.at(-1).ink>=.09)tip('墨渐淡，移至砚台或按空格续墨');
   };
   return {
     get busy(){return !!stroke},
     get ink(){return ink},
+    get marked(){return marked},
+    settle,
+    replace(image){
+      settle();undo.length=0;
+      ctx.clearRect(0,0,pad.width,pad.height);
+      if(image)ctx.drawImage(image,0,0);
+      marked=!!image;
+    },
     dip(){ink=1},
     resize(){size=(size+1)%3;return labels[size]},
     undo(){
       if(stroke)return;
       const p=undo.pop();
       if(!p){tip('没有可撤回的笔画');return}
-      bloom=[];ink=Math.max(ink,p.ink);ctx.putImageData(p.pic,0,0);
+      settle();marked=p.marked;ink=Math.max(ink,p.ink);ctx.putImageData(p.pic,0,0);changed();
     }
   };
 }
