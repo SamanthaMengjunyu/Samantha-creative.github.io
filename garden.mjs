@@ -19,7 +19,7 @@ import { profile } from './content.mjs?scroll=10';
 import { openPortfolio } from './paper/portfolio.mjs?scroll=10';
 import { filenames } from './models.mjs?shore=5';
 import { gardenViews, nearView, framing } from './views.mjs?garden=3';
-import { advance, entry, groundHeight, seating, stand } from './navigation.mjs?court=1';
+import { advance, entry, groundHeight, seating, stand } from './navigation.mjs?court=walk1';
 import { createPondMotion } from './pond-motion.mjs?storm=1';
 import { GardenSound } from './sound.mjs?qin=1';
 import { createWeather } from './weather-fx.mjs?storm=1';
@@ -77,7 +77,7 @@ let transition, position = { ...spawn }, heading = entry.heading, pitch = entry.
 let lanternLevel = 0, windLevel = daylight.wind;
 let height = groundHeight(position) + 1.63, seated = false, active = false, changing = false;
 let lastFrame = 0, ambienceTime = 0, frameRequest = 0, loadStartedAt = new Map(), photoTexture;
-let drag, noticeTimer, edgeNotice = 0, hover = null, nextBackgroundLoad = 0;
+let drag, noticeTimer, hover = null, nextBackgroundLoad = 0;
 const toWorld = (x, north, y) => new THREE.Vector3(x, y, -north);
 let viewing = null, approach = null;
 const hotspotData = {
@@ -885,6 +885,7 @@ async function enter(mode) {
 
 function startWatching(tag, instant = false) {
   if (!instant && (seated || changing || !nearView(tag, position))) return;
+  stopWalking();
   viewing = gardenViews[tag];
   candleView = seated = false;
   keys.clear();
@@ -929,6 +930,8 @@ function followView(now, dt) {
 }
 
 function resetWalk() {
+  stopWalking();
+  autoGaze=!params.has('view') || ['walk','entry'].includes(params.get('view'));
   leaveView();
   candleView = false;
   position = { ...spawn };
@@ -941,6 +944,7 @@ function resetWalk() {
 }
 
 function sitNow() {
+  stopWalking();
   lastInput=performance.now();
   if(previewReady && !completed.has('desk') && !params.has('hold')){
     if(active)showNotice('正在铺纸理弦…',4200);
@@ -1097,8 +1101,70 @@ function setLocation() {
   $('#touch-move').hidden = seated;
 }
 
+// Keep the opening composition. Ease the gaze toward the path just once,
+// and leave the player's pitch completely alone after the first manual tilt.
+let autoGaze=false, stride=0, lift=0, walking=false;
+let forwardSpeed=0, rightSpeed=0, blockedFor=0, warnedAt=null;
+function stopWalking() {
+  forwardSpeed=rightSpeed=lift=blockedFor=0;
+  walking=autoGaze=false;
+  clearEdgeHint();
+}
+function clearEdgeHint(){
+  if(warnedAt && ui.notice.textContent===warnedAt.text){
+    clearTimeout(noticeTimer);
+    ui.notice.textContent='';
+  }
+  warnedAt=null;
+}
+function walk(dt) {
+  const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
+  const right=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  const input=Math.hypot(forward,right);
+  if(input){
+    lastInput=performance.now();
+    leaveView();
+    candleView=false;
+    walking=true;
+  }
+  const speed=input ? 1.53/input : 0;
+  const rate=input ? 12 : 24;
+  forwardSpeed=THREE.MathUtils.damp(forwardSpeed,forward*speed,rate,dt);
+  rightSpeed=THREE.MathUtils.damp(rightSpeed,right*speed,rate,dt);
+  if(!input && Math.hypot(forwardSpeed,rightSpeed)<.02)forwardSpeed=rightSpeed=0;
+  const step=dt*Math.hypot(forwardSpeed,rightSpeed);
+  let travelled=0;
+  if(step>0){
+    const sin=Math.sin(heading),cos=Math.cos(heading);
+    const x=position.x,n=position.north;
+    advance(position,dt*(sin*forwardSpeed+cos*rightSpeed),dt*(cos*forwardSpeed-sin*rightSpeed));
+    travelled=Math.hypot(position.x-x,position.north-n);
+    if(travelled>0)setLocation();
+    if(warnedAt && Math.hypot(position.x-warnedAt.x,position.north-warnedAt.north)>.25)clearEdgeHint();
+  }
+  blockedFor=input && travelled<.12*step ? blockedFor+dt : 0;
+  if(blockedFor>.72 && !warnedAt && !ui.notice.textContent){
+    const east=position.x>1.48 && position.x<3.2 && position.north>-.42;
+    const text=east?'入亭请走东廊石阶':'前方受阻，换个方向试试';
+    warnedAt={...position,text};
+    showNotice(text,1650);
+  }
+  if(autoGaze && walking){
+    pitch=reducedMotion ? -.29 : THREE.MathUtils.damp(pitch,-.29,4.4,dt);
+    if(Math.abs(pitch+.29)<.001)autoGaze=false;
+  }
+  // Distance drives the subtle step, so a blocked avatar never bobs in place.
+  if(!reducedMotion){
+    stride+=travelled*(2*Math.PI/.76);
+    const target=.012*Math.sin(stride)*Math.min(1,travelled/Math.max(.001,1.35*dt));
+    lift=THREE.MathUtils.damp(lift,target,20,dt);
+    if(!travelled && Math.abs(lift)<.0001)lift=0;
+  }
+  if(!candleView && !viewing)height=THREE.MathUtils.damp(height,groundHeight(position)+1.63,11,dt);
+}
+
 function updateCamera() {
-  camera.position.set(position.x, height, -position.north);
+  camera.position.set(position.x, height+lift, -position.north);
   camera.rotation.set(pitch, -heading, 0, 'YXZ');
   camera.updateMatrixWorld();
 }
@@ -1119,28 +1185,8 @@ function frame(now) {
   }
   ambienceTime += dt;
   if (!qin.active && !ui.panel.open && !ui.hud.classList.contains('choose') && !seated && !changing) {
-    const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
-    const right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
-    if (forward || right) {
-      lastInput=performance.now();
-      leaveView();
-      candleView = false;
-      const distance = 1.72 * dt / Math.hypot(forward, right);
-      const dx = distance * (Math.sin(heading) * forward + Math.cos(heading) * right);
-      const dn = distance * (Math.cos(heading) * forward - Math.sin(heading) * right);
-      const x0 = position.x, n0 = position.north;
-      if (!advance(position, dx, dn) && now - edgeNotice > 2500) {
-        edgeNotice = now;
-        showNotice('请沿步道和台阶行走');
-      } else if (Math.hypot(position.x - x0, position.north - n0) < distance * .20 && now - edgeNotice > 2500) {
-        edgeNotice = now;
-        showNotice('这里走不过去');
-      }
-      setLocation();
-    }
-    const expected = groundHeight(position) + 1.63;
-    if (!candleView && !viewing) height = THREE.MathUtils.damp(height, expected, 16, dt);
-  }
+    walk(dt);
+  } else if(walking || warnedAt)stopWalking();
 
   followView(now, dt);
   if(previewReady)schedule(now);
@@ -1270,7 +1316,8 @@ function registerLook(canvas) {
   const lookBy = (dx, dy) => {
     if (approach) return;
     lastInput=performance.now();
-    heading -= dx * .0034;
+    if(dy)autoGaze=false;
+    heading += dx * .0034;
     pitch = THREE.MathUtils.clamp(pitch - dy * .0032, -1.22, 1.16);
   };
   canvas.addEventListener('pointerdown', event => {
@@ -1293,7 +1340,9 @@ function registerLook(canvas) {
     drag.x = event.clientX;
     drag.y = event.clientY;
     drag.distance += Math.abs(dx) + Math.abs(dy);
-    lookBy(dx, dy);
+    // Mouse steers the gaze. A finger drags the panorama itself.
+    const sign=event.pointerType==='touch' ? -1 : 1;
+    lookBy(dx*sign, dy*sign);
   });
   canvas.addEventListener('pointerup', event => {
     if (drag?.id !== event.pointerId) return;
@@ -1306,7 +1355,10 @@ function registerLook(canvas) {
     }
     drag = null;
   });
-  canvas.addEventListener('pointercancel', () => { drag = null; });
+  const endDrag=e=>{if(drag?.id===e.pointerId)drag=null};
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('lostpointercapture', endDrag);
+  document.addEventListener('pointerlockchange',()=>{drag=null});
   canvas.addEventListener('dblclick', () => {
     if (!mobile && active && !writing?.active && !ui.panel.open && canvas.requestPointerLock) {
       try { canvas.requestPointerLock()?.catch(() => {}); } catch {}
@@ -1412,8 +1464,8 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('keyup', event => keys.delete(keyMap[event.code]));
-window.addEventListener('blur', () => { keys.clear(); drag = null; });
-document.addEventListener('visibilitychange', () => { keys.clear(); lastFrame = performance.now(); audio.syncVolume(); });
+window.addEventListener('blur', () => { keys.clear(); drag=null; if(walking)stopWalking(); });
+document.addEventListener('visibilitychange', () => { keys.clear(); drag=null; if(walking)stopWalking(); lastFrame = performance.now(); audio.syncVolume(); });
 for (const button of document.querySelectorAll('[data-key]')) {
   button.addEventListener('pointerdown', event => {
     event.preventDefault();
