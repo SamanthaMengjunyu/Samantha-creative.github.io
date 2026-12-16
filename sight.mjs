@@ -1,3 +1,4 @@
+import {detailFor,selectDetail} from './detail.mjs';
 import { missesWater } from './mirror-region.mjs';
 import { blocked, partsFor } from './occlusion.mjs';
 import * as THREE from 'three';
@@ -20,12 +21,13 @@ function behindWall(eye, { min, max }) {
 // Three's default sphere can enclose an entire courtyard for a handful of
 // instances. Use a tighter world box per spatial group, including wind travel.
 // Never change scene membership or hide geometry from the shadow pass.
-export function createSight(scene) {
+export function createSight(scene,options={}) {
   const groups = [];
   const clip = new THREE.Matrix4(), frustum = new THREE.Frustum();
   const eye = new THREE.Vector3();
   let hasWall = false;
   let shore=null;
+  const size=new THREE.Vector2();
 
   function hidden(box,mirror,fine) {
     return (shore && missesWater(shore,box)) ||
@@ -38,7 +40,14 @@ export function createSight(scene) {
     const mirror=camera.userData.reflecting===true;
     shore=mirror ? camera.userData.region() : null;
     const fine=camera.isPerspectiveCamera;
-    for (const {mesh,box,parts} of groups) {
+    const height=mirror?renderer.getRenderTarget()?.height:renderer.getDrawingBufferSize(size).y;
+    const pixels=fine && options.detail ? .5*height*Math.abs(camera.projectionMatrix.elements[5]) : 0;
+    for (const {mesh,box,parts,lod} of groups) {
+      if(lod){
+        const distance=box.distanceToPoint(eye);
+        selectDetail(mesh,lod,distance,pixels,mirror,shadows);
+        if(parts) for(const part of parts)part.copy.geometry=mesh.geometry;
+      }
       if(parts) for(const part of parts) part.copy.layers.mask=0;
       mesh.layers.mask = (shadows && mesh.castShadow) ||
         (frustum.intersectsBox(box) && !(hasWall && camera.isPerspectiveCamera && behindWall(eye,box))) ? 1 : 0;
@@ -60,7 +69,11 @@ export function createSight(scene) {
     }
   };
   scene.onAfterRender = () => {
-    for (const {mesh,parts} of groups) {
+    for (const {mesh,parts,lod} of groups) {
+      if(lod){
+        mesh.geometry=lod.full;
+        if(parts) for(const part of parts)part.copy.geometry=lod.full;
+      }
       mesh.layers.mask=1;
       if(parts) for(const part of parts) part.copy.layers.mask=0;
     }
@@ -83,7 +96,7 @@ export function createSight(scene) {
         ['borders','plants','background'].includes(key) ? .14 : .003;
       const parts=partsFor(mesh,travel);
       if(parts) for(const p of parts)extra.push([mesh,p.copy]);
-      groups.push({mesh,box:box.expandByScalar(travel),parts});
+      groups.push({mesh,box:box.expandByScalar(travel),parts,lod:detailFor(mesh)});
     });
     for(const [mesh,copy] of extra) mesh.add(copy);
     // All transforms in an installed pack are fixed. Animation is performed
