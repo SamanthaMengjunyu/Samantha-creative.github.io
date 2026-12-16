@@ -49,34 +49,49 @@ function inside(x, north, points) {
 }
 
 export function canStand(x, north) {
+  // The low path and raised platform are only 1 cm apart here. Sampling
+  // the perimeter alone can skip the gap. Keep access via the east stairs.
+  if (north < .47 && north > -.40 && x + radius >= 1.48 && x - radius <= 1.49) return false;
   return offsets.every(([dx, dn]) => {
     const px = x + dx, pn = north + dn;
     return zones.some(zone => inside(px, pn, zone)) && !blockers.some(zone => inside(px, pn, zone));
   });
 }
 
-export function advance(position, dx, dn) {
-  const count = Math.max(1, Math.ceil(Math.hypot(dx, dn) / .075));
-  dx /= count;
-  dn /= count;
-  let moved = false;
-  for (let n = 0; n < count; n++) {
-    if (canStand(position.x + dx, position.north + dn)) {
-      position.x += dx;
-      position.north += dn;
-      moved ||= dx !== 0 || dn !== 0;
-    } else {
-      if (dx && canStand(position.x + dx, position.north)) {
-        position.x += dx;
-        moved = true;
-      }
-      if (dn && canStand(position.x, position.north + dn)) {
-        position.north += dn;
-        moved = true;
-      }
+// On contact, keep the part of the requested step parallel to the actual
+// paving or obstacle. A free step still needs only one footprint test.
+const edges = [...zones,...blockers].flatMap(poly=>poly.map(([x,y],i)=>{
+  const [bx,by]=poly[(i+1)%poly.length];
+  const length=Math.hypot(bx-x,by-y);
+  return {x,y,tx:(bx-x)/length,ty:(by-y)/length,length};
+}));
+
+function step(p, dx, dn) {
+  if (canStand(p.x+dx,p.north+dn)) {
+    p.x+=dx; p.north+=dn;
+    return;
+  }
+  const reach=radius+Math.hypot(dx,dn);
+  let sx=0,sn=0,best=0;
+  for(const {x,y,tx,ty,length} of edges){
+    const u=p.x-x,v=p.north-y;
+    const along=u*tx+v*ty;
+    if(along < -reach || along > length+reach || Math.abs(u*ty-v*tx)>reach) continue;
+    const slide=dx*tx+dn*ty;
+    if(Math.abs(slide)<=best)continue;
+    const a=slide*tx,b=slide*ty;
+    if(canStand(p.x+a,p.north+b)){
+      sx=a;sn=b;best=Math.abs(slide);
     }
   }
-  return moved;
+  p.x+=sx; p.north+=sn;
+}
+
+export function advance(position, dx, dn) {
+  const x=position.x,n=position.north;
+  const count=Math.max(1,Math.ceil(Math.hypot(dx,dn)/.035));
+  for(let i=0;i<count;i++)step(position,dx/count,dn/count);
+  return position.x!==x || position.north!==n;
 }
 
 export const courtGrade=north=>.022+.021*Math.max(0,Math.min(1,(north-2.5)/1.74));
